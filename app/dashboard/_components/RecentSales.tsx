@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { getAuthToken } from "@/lib/auth/AuthContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { getAuthToken } from "@/lib/auth/AuthContext";
 
 export function RecentSales({ locale }: { locale: string }) {
     const { t } = useI18n();

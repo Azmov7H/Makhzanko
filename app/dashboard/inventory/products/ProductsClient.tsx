@@ -105,7 +105,7 @@ export function ProductsClient() {
 
     const itemVariants = {
         hidden: { opacity: 0, y: 15 },
-        show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 120 } }
+        show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 120 } }
     };
 
     return (
@@ -153,7 +153,7 @@ export function ProductsClient() {
                 {[
                     { label: t("Products.total_products"), value: products.length, icon: Box, color: "text-primary", bg: "bg-primary/5" },
                     { label: t("Products.total_stock"), value: totalStock, icon: BarChart3, color: "text-blue-500", bg: "bg-blue-500/5" },
-                    { label: t("Products.status_low_stock"), value: products.filter(p => p.stocks.reduce((acc, s) => acc + s.quantity, 0) <= p.min_stock).length, icon: AlertTriangle, color: "text-amber-500", bg: "bg-amber-500/5" },
+                    { label: t("Products.status_low_stock"), value: products.filter(p => p.stocks.reduce((acc: number, s: any) => acc + s.quantity, 0) <= p.min_stock).length, icon: AlertTriangle, color: "text-amber-500", bg: "bg-amber-500/5" },
                 ].map((stat, i) => (
                     <motion.div key={i} variants={itemVariants}>
                         <Card className="luxury-card h-full border-none bg-card/40 backdrop-blur-md shadow-sm rounded-3xl p-6 group hover:shadow-md transition-all">
@@ -316,7 +316,7 @@ export function ProductsClient() {
                         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
                     >
                         {products.map((product) => {
-                            const stock = product.stocks.reduce((acc, s) => acc + s.quantity, 0);
+                            const stock = product.stocks.reduce((acc: number, s: any) => acc + s.quantity, 0);
                             const isSelected = selectedIds.includes(product.id);
                             return (
                                 <motion.div key={product.id} variants={itemVariants}>
@@ -403,8 +403,17 @@ export function ProductsClient() {
                                 totalPages={totalPages}
                                 onPageChange={setPage}
                                 keyExtractor={(p) => p.id}
+                                renderCard={(product) => (
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="flex flex-col">
+                                            <span className="font-bold">{product.name}</span>
+                                            <span className="text-xs text-muted-foreground">{product.sku}</span>
+                                        </div>
+                                        <span className="font-black">{formatCurrency(product.price)}</span>
+                                    </div>
+                                )}
                                 renderRow={(product) => {
-                                    const stock = product.stocks.reduce((acc, s) => acc + s.quantity, 0);
+                                    const stock = product.stocks.reduce((acc: number, s: any) => acc + s.quantity, 0);
                                     const isSelected = selectedIds.includes(product.id);
                                     return (
                                         <TableRow key={product.id} className={cn("group hover:bg-primary/[0.02] border-primary/[0.03] transition-all h-24", isSelected && "bg-primary/[0.04]")}>

@@ -58,7 +58,7 @@ async function ChatSection() {
     return (
         <ChatInterface
             initialSessionId={session?.id}
-            initialMessages={session?.messages.map(m => ({
+            initialMessages={session?.messages.map((m: any) => ({
                 ...m,
                 sender: m.sender as "OWNER" | "CLIENT",
                 senderName: m.senderName ?? undefined,

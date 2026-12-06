@@ -22,7 +22,7 @@ export function DashboardHeaderWrapper() {
     const { user, logout } = useAuth();
     const { t, locale } = useI18n();
 
-    const tenantName = user?.companyName || user?.name || t("Dashboard.brand_name");
+    const tenantName = String(user?.companyName || user?.name || t("Dashboard.brand_name"));
 
     return (
         <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 md:px-6 transition-all duration-300">

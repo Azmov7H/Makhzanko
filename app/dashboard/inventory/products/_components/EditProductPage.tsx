@@ -1,5 +1,7 @@
 "use client";
 
+import { getAuthToken } from "@/lib/auth/AuthContext";
+
 import { useState, useTransition } from "react";
 import { motion, Variants } from "framer-motion";
 import { Input } from "@/components/ui/input";
