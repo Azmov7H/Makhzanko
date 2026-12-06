@@ -16,7 +16,7 @@ export async function LowStockAlerts() {
         include: { stocks: true },
     });
 
-    const lowStockProducts = products.filter(product => {
+    const lowStockProducts = products.filter((product: any) => {
         const totalStock = product.stocks.reduce((acc: number, stock: any) => acc + stock.quantity, 0);
         return totalStock <= product.minStock;
     });
@@ -33,7 +33,7 @@ export async function LowStockAlerts() {
             </CardHeader>
             <CardContent>
                 <div className="space-y-4">
-                    {lowStockProducts.slice(0, 5).map(product => {
+                    {lowStockProducts.slice(0, 5).map((product: any) => {
                         const totalStock = product.stocks.reduce((acc: number, stock: any) => acc + stock.quantity, 0);
                         return (
                             <div key={product.id} className="flex items-center justify-between p-3 bg-background/50 rounded-xl border border-orange-500/10 text-start">
