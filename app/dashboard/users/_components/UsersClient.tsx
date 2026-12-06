@@ -2,6 +2,11 @@
 
 import { motion } from "framer-motion";
 import { User, Plus, Edit, Trash2, Mail, CheckCircle, XCircle, RefreshCw, ShieldCheck, ShieldAlert, Key } from "lucide-react";
+import Link from "next/link";
+import { useI18n } from "@/lib/i18n/context";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
