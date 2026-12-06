@@ -27,6 +27,12 @@ const nextConfig: NextConfig = {
     },
   },
 
+  // The Rust API answers /api/v1/*; NextAuth keeps /api/auth/*.
+  async rewrites() {
+    const api = process.env.API_URL ?? "http://localhost:8080";
+    return [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }];
+  },
+
   // Strict TypeScript
   typescript: {
     ignoreBuildErrors: false,
