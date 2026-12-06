@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useMemo, t
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/context";
+import { getSession, signIn, signOut } from "next-auth/react";
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 const TOKEN_KEY = "saas_token";
@@ -62,6 +63,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // ── Check session ───────────────────────────────────────────────────
     const checkSession = useCallback(async (): Promise<AuthUser | null> => {
         try {
+            // NextAuth owns the session; the API token it carries is mirrored into
+            // localStorage so the older fetch helpers keep working during the migration.
+            const session = await getSession();
+            if (session?.user) {
+                if (session.accessToken) setAuthToken(session.accessToken);
+                const nextUser = {
+                    id: session.user.id ?? "",
+                    tenantId: session.user.tenantId ?? "",
+                    role: session.user.role ?? "USER",
+                    email: session.user.email ?? null,
+                    name: session.user.name ?? null,
+                } as AuthUser;
+                setUser(nextUser);
+                return nextUser;
+            }
+
             const token = getAuthToken();
             if (!token) {
                 setUser(null);
@@ -109,30 +126,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const password = formData.get("password") as string;
 
             try {
-                const response = await fetch(`${API_BASE_URL}/auth/login`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ email, password }),
+                // NextAuth's credentials provider posts to POST /api/v1/auth/login.
+                const result = await signIn("credentials", {
+                    email,
+                    password,
+                    redirect: false,
                 });
 
-                const data = await response.json().catch(() => ({}));
-
-                if (!response.ok) {
-                    throw new Error(data.message || data.error || t("Auth.error_login_failed"));
+                if (!result || result.error) {
+                    throw new Error(t("Auth.error_login_failed"));
                 }
 
-                // Look for token in response JSON body
-                if (data.token) {
-                    setAuthToken(data.token);
-                } else {
-                    console.warn("⚠️ No 'token' returned in the JSON body from /auth/login. LocalStorage authentication may fail if your Rust API only sends it via Set-Cookie header.");
-                }
-
-                if (data.user) {
-                    setUser(data.user);
-                    setIsReady(true);
-                } else {
-                    await checkSession();
+                const signedIn = await checkSession();
+                if (!signedIn) {
+                    throw new Error(t("Auth.error_login_failed"));
                 }
 
                 toast.success(t("Auth.success_login"));
@@ -203,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearAuthToken();
         setUser(null);
         setIsReady(true);
+        void signOut({ redirect: false });
         router.push("/login");
     }, [router]);
 
