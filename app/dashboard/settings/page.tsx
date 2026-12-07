@@ -1,5 +1,11 @@
 import { SettingsManager } from "./SettingsManager";
+import { ShopCard } from "./ShopCard";
 
 export default function SettingsPage() {
-    return <SettingsManager />;
+    return (
+        <div className="space-y-6">
+            <ShopCard />
+            <SettingsManager />
+        </div>
+    );
 }
