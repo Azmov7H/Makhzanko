@@ -90,7 +90,7 @@ export function ReturnsManager() {
             const [productList, warehouseList, movementList] = await Promise.all([
                 api<Product[]>("/products"),
                 api<Warehouse[]>("/warehouses"),
-                api<Movement[]>("/movements"),
+                api<Movement[]>("/stock/movements"),
             ]);
             setProducts(productList);
             setWarehouses(warehouseList);
@@ -118,7 +118,7 @@ export function ReturnsManager() {
         setSaved(false);
         try {
             const quantity = Number(form.quantity);
-            const created = await api<{ movement: Movement }>("/movements", {
+            const created = await api<{ movement: Movement }>("/stock/movements", {
                 method: "POST",
                 body: JSON.stringify({
                     warehouseId: form.warehouseId,
