@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-cairo: var(--font-cairo);
-  --font-inter: var(--font-inter);
+  --font-cairo: "Cairo", "IBM Plex Sans Arabic", sans-serif;
+  --font-inter: "Inter", system-ui, sans-serif;
   --font-ibm-arabic: "IBM Plex Sans Arabic", sans-serif;
 
   --color-background: hsl(var(--background));
