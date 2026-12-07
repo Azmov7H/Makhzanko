@@ -1,5 +1,5 @@
-import { SuppliersClient } from "./_components/SuppliersClient";
+import { SuppliersManager } from "./SuppliersManager";
 
-export default function Page() {
-    return <SuppliersClient />;
+export default function SuppliersPage() {
+    return <SuppliersManager />;
 }
