@@ -168,10 +168,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const companyName = formData.get("companyName") as string;
 
             try {
-                const response = await fetch(`${API_BASE_URL}/auth/register`, {
+                // The v1 API takes snake_case fields and gives every shop a slug.
+                // An Arabic shop name leaves the slug empty, so a short random
+                // suffix keeps it valid and unique.
+                const base = companyName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-+|-+$/g, "");
+                const slug = `${base || "shop"}-${Math.random().toString(36).slice(2, 8)}`;
+
+                const response = await fetch("/api/v1/auth/register", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ name, email, password, companyName }),
+                    body: JSON.stringify({
+                        business_name: companyName,
+                        name,
+                        email,
+                        password,
+                        slug,
+                    }),
                 });
 
                 const data = await response.json().catch(() => ({}));
@@ -184,12 +199,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     setAuthToken(data.token);
                 }
 
-                if (data.user) {
-                    setUser(data.user);
-                    setIsReady(true);
-                } else {
-                    await checkSession();
-                }
+                // Sign in through NextAuth too, so the session cookie exists
+                // before the dashboard loads.
+                await signIn("credentials", { email, password, redirect: false });
+                await checkSession();
 
                 toast.success(t("Auth.success_register"));
                 router.push("/dashboard");
