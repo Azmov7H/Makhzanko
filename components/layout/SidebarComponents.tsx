@@ -68,7 +68,7 @@ export const NAV_SECTIONS = (t: any, role: string): NavSection[] => [
         title: t("Dashboard.finance"),
         items: [
             { label: t("Dashboard.suppliers"), href: "/dashboard/suppliers", icon: Truck, roles: ["OWNER", "MANAGER"] },
-            { label: t("Dashboard.debts") || "Debt & Installments", href: "/dashboard/finance/debts", icon: Clock, roles: ["OWNER", "MANAGER"] },
+            { label: t("Dashboard.installments"), href: "/dashboard/finance/installments", icon: Clock, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.purchases"), href: "/dashboard/finance/purchases", icon: Truck, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.expenses"), href: "/dashboard/finance/expenses", icon: Receipt, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.accounting"), href: "/dashboard/finance/accounting", icon: Calculator, roles: ["OWNER"] },
