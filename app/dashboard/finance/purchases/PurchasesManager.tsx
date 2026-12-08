@@ -1,5 +1,9 @@
 "use client";
 
+// The purchases screen: one purchase is a supplier, a warehouse and a set of
+// lines. Saving it raises stock in that warehouse, because the API writes the
+// stock movement in the same transaction as the purchase.
+
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -372,4 +376,4 @@ export function PurchasesManager() {
             </Card>
         </div>
     );
-                                          }
+}
