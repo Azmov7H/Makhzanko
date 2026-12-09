@@ -181,24 +181,11 @@ export function DashboardClient() {
                         <div className="p-10 border-b border-primary/5">
                             <h3 className="text-2xl font-black tracking-tight italic">{t("Dashboard.recent_activity") || "Latest Activity"}</h3>
                         </div>
-                        <div className="p-8 space-y-8">
-                            {[1, 2, 3, 4].map((i) => (
-                                <div key={i} className="flex gap-4 group/item cursor-pointer">
-                                    <div className="relative">
-                                        <div className="size-10 rounded-xl bg-primary/5 flex items-center justify-center text-primary group-hover/item:scale-110 transition-transform shadow-lg shadow-primary/5">
-                                            <Package className="size-5" />
-                                        </div>
-                                        {i !== 4 && <div className="absolute top-10 left-1/2 -translate-x-1/2 w-px h-10 bg-primary/10" />}
-                                    </div>
-                                    <div className="space-y-1 pt-1 text-start">
-                                        <p className="text-sm font-bold leading-none">Stock Update: #PRD-9032</p>
-                                        <p className="text-xs text-muted-foreground font-medium italic">Warehouse Alpha • 2 mins ago</p>
-                                    </div>
-                                </div>
-                            ))}
-                            <Button variant="ghost" className="w-full h-12 rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-primary/5 hover:text-primary transition-all">
-                                {t("Common.view_all") || "View Full Logs"}
-                            </Button>
+                        <div className="p-8">
+                            <div className="flex flex-col items-center justify-center gap-3 py-14 text-muted-foreground/40">
+                                <Package className="size-10" />
+                                <p className="text-sm font-bold">{t("Dashboard.activity_empty")}</p>
+                            </div>
                         </div>
                     </Card>
                 </motion.div>

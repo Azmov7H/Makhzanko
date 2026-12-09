@@ -1,37 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { DebtDashboardClient } from "./_components/DebtDashboardClient";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { useCallback, useEffect, useState } from "react";
+import { DebtDashboardClient, type DebtRow } from "./_components/DebtDashboardClient";
+import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function Page() {
-    const [installments, setInstallments] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
+type Installment = {
+    id: string;
+    amount: string;
+    dueDate: string;
+    status: string;
+    customerId: string | null;
+    supplierId: string | null;
+    notes: string | null;
+};
 
-    useEffect(() => {
-        const fetchInstallments = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/finance/installments/pending`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    setInstallments(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch pending installments:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchInstallments();
+type Party = { id: string; name: string };
+
+export default function Page() {
+    const [rows, setRows] = useState<DebtRow[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setError(null);
+        try {
+            const [installments, customers, suppliers] = await Promise.all([
+                api<Installment[]>("/installments"),
+                api<Party[]>("/customers"),
+                api<Party[]>("/suppliers"),
+            ]);
+            const names = new Map<string, string>();
+            customers.forEach((c) => names.set(c.id, c.name));
+            suppliers.forEach((s) => names.set(s.id, s.name));
+
+            setRows(
+                installments.map((i) => {
+                    const isCollection = !!i.customerId;
+                    const partnerId = i.customerId ?? i.supplierId ?? "";
+                    return {
+                        id: i.id,
+                        amount: i.amount,
+                        dueDate: i.dueDate,
+                        status: (i.status || "").toLowerCase(),
+                        side: isCollection ? "collection" : "repayment",
+                        partnerName: names.get(partnerId) ?? "",
+                    } as DebtRow;
+                })
+            );
+        } catch (e) {
+            setError(e instanceof Error ? e.message : "Request failed");
+            setRows([]);
+        }
     }, []);
 
-    if (loading) return <DebtDashboardSkeleton />;
+    useEffect(() => {
+        load();
+    }, [load]);
 
-    return <DebtDashboardClient installments={installments} />;
+    if (rows === null) return <DebtDashboardSkeleton />;
+
+    return <DebtDashboardClient rows={rows} error={error} onReload={load} />;
 }
 
 function DebtDashboardSkeleton() {
