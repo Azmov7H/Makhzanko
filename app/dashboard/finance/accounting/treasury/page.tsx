@@ -89,8 +89,9 @@ export default function TreasuryPage() {
             const treasury = await api<Treasury>("/treasury");
             setData(treasury);
         } catch (e) {
-            setError(e instanceof Error ? e.message : "Request failed");
-            setData({ balance: "0", movements: [] });
+            // Show what went wrong and nothing else: a balance card reading zero
+            // would claim the shop has no money when the request simply failed.
+            setError(e instanceof Error ? e.message : text.error);
         }
     }, []);
 
@@ -98,7 +99,21 @@ export default function TreasuryPage() {
         load();
     }, [load]);
 
-    if (!data) return <TreasurySkeleton />;
+    if (!data) {
+        if (!error) return <TreasurySkeleton />;
+        return (
+            <div className="max-w-2xl mx-auto pt-16">
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-8">
+                        <span className="font-bold text-destructive">{error}</span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     const movements = data.movements;
     const lastMovement = movements[0]?.movedAt ?? text.none;
