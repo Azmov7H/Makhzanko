@@ -23,6 +23,8 @@ type Purchase = {
     purchasedAt: string;
     note: string | null;
     createdAt: string;
+    voidedAt: string | null;
+    voidedReason: string | null;
 };
 
 type Supplier = { id: string; name: string };
@@ -58,6 +60,13 @@ const TEXT = {
         chooseWarehouse: "Choose a warehouse",
         chooseProduct: "Choose a product",
         error: "Could not load purchases",
+        void: "Cancel",
+        voidHint: "The purchase stays in the record and its reversal is posted. The stock it brought in goes back out.",
+        voidReason: "Reason (optional)",
+        voidConfirm: "Cancel the purchase",
+        voidBack: "Keep it",
+        voided: "Cancelled",
+        voiding: "Cancelling...",
         saveError: "Could not save the purchase",
         stockNote: "Saving a purchase raises stock in the chosen warehouse.",
         total: "Total",
@@ -88,6 +97,13 @@ const TEXT = {
         chooseWarehouse: "اختر مخزناً",
         chooseProduct: "اختر منتجاً",
         error: "تعذّر تحميل المشتريات",
+        void: "إلغاء",
+        voidHint: "الشراء يفضل في السجل ويُسجَّل قيد عكسي له، والبضاعة التي دخلت ترجع تخرج من المخزن.",
+        voidReason: "سبب الإلغاء (اختياري)",
+        voidConfirm: "إلغاء الشراء",
+        voidBack: "سيبه زي ما هو",
+        voided: "ملغى",
+        voiding: "جارٍ الإلغاء...",
         saveError: "تعذّر حفظ المشترى",
         stockNote: "حفظ المشترى يزيد المخزون في المخزن المختار.",
         total: "الإجمالي",
@@ -118,6 +134,29 @@ export function PurchasesManager() {
     const [formError, setFormError] = useState<string | null>(null);
     const [form, setForm] = useState({ supplierId: "", warehouseId: "", date: "", note: "" });
     const [lines, setLines] = useState<Line[]>([{ ...emptyLine }]);
+    const [voidingId, setVoidingId] = useState<string | null>(null);
+    const [voidReason, setVoidReason] = useState("");
+    const [busyVoid, setBusyVoid] = useState(false);
+
+    async function voidPurchase(row: Purchase) {
+        setBusyVoid(true);
+        setError(null);
+        try {
+            const cancelled = await api<Purchase>(`/purchases/${row.id}/void`, {
+                method: "POST",
+                body: JSON.stringify({ reason: voidReason.trim() || undefined }),
+            });
+            setPurchases((current) =>
+                current.map((item) => (item.id === row.id ? { ...item, ...cancelled } : item))
+            );
+            setVoidingId(null);
+            setVoidReason("");
+        } catch (cause) {
+            setError(cause instanceof ApiError ? cause.message : text.error);
+        } finally {
+            setBusyVoid(false);
+        }
+    }
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -359,17 +398,67 @@ export function PurchasesManager() {
                     ) : (
                         <ul className="divide-y rounded-lg border">
                             {purchases.map((row) => (
-                                <li key={row.id} className="flex items-center justify-between gap-3 p-3">
-                                    <div className="min-w-0">
-                                        <p className="font-medium truncate">
-                                            #{row.number} · {row.supplierName}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {row.purchasedAt.slice(0, 10)}
-                                            {row.note ? ` · ${row.note}` : ""}
-                                        </p>
+                                <li key={row.id} className="p-3 space-y-2">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <p className={"font-medium truncate " + (row.voidedAt ? "line-through text-muted-foreground" : "")}>
+                                                #{row.number} · {row.supplierName}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {row.purchasedAt.slice(0, 10)}
+                                                {row.note ? ` · ${row.note}` : ""}
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-3 shrink-0">
+                                            {row.voidedAt && (
+                                                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">
+                                                    {text.voided}
+                                                </span>
+                                            )}
+                                            <span className="font-bold">{money(row.total)}</span>
+                                            {!row.voidedAt && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-destructive"
+                                                    onClick={() => {
+                                                        setVoidingId(voidingId === row.id ? null : row.id);
+                                                        setVoidReason("");
+                                                    }}
+                                                >
+                                                    {text.void}
+                                                </Button>
+                                            )}
+                                        </div>
                                     </div>
-                                    <span className="font-bold shrink-0">{money(row.total)}</span>
+                                    {voidingId === row.id && !row.voidedAt && (
+                                        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 space-y-2">
+                                            <p className="text-xs text-muted-foreground">{text.voidHint}</p>
+                                            <Input
+                                                value={voidReason}
+                                                onChange={(event) => setVoidReason(event.target.value)}
+                                                placeholder={text.voidReason}
+                                            />
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    disabled={busyVoid}
+                                                    onClick={() => void voidPurchase(row)}
+                                                >
+                                                    {busyVoid ? text.voiding : text.voidConfirm}
+                                                </Button>
+                                                <Button size="sm" variant="ghost" onClick={() => setVoidingId(null)}>
+                                                    {text.voidBack}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {row.voidedAt && row.voidedReason && (
+                                        <p className="text-xs text-muted-foreground">
+                                            {text.voidReason}: {row.voidedReason}
+                                        </p>
+                                    )}
                                 </li>
                             ))}
                         </ul>
