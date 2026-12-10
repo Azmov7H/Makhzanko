@@ -1,236 +1,182 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Scale, TrendingUp, TrendingDown, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
-import { formatCurrency, cn } from "@/lib/utils";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface BalanceSheetAccount {
-    id: string;
-    code: string;
-    name: string;
-    type: string;
-    debit: number;
-    credit: number;
-    balance: number;
-}
+type BalanceSheet = {
+    assets: string;
+    liabilities: string;
+    equity: string;
+    revenue: string;
+    expenses: string;
+    profit: string;
+    balanced: boolean;
+};
 
-interface BalanceSheetData {
-    assets: BalanceSheetAccount[];
-    liabilities: BalanceSheetAccount[];
-    equity: BalanceSheetAccount[];
-    totalAssets: number;
-    totalLiabilities: number;
-    totalEquity: number;
-    isBalanced: boolean;
+const TEXT = {
+    ar: {
+        title: "الميزانية العمومية",
+        subtitle: "ما يملكه المتجر وما عليه، وربحه حتى الآن، كل ذلك من نفس القيود.",
+        retry: "حاول مرة أخرى",
+        error: "تعذّر تحميل الميزانية",
+        assets: "الأصول",
+        liabilities: "الخصوم",
+        equity: "حقوق الملكية",
+        revenue: "الإيرادات",
+        expenses: "المصروفات",
+        profit: "ربح الفترة",
+        total: "الإجمالي",
+        check: "الأصول = الخصوم + حقوق الملكية + الربح",
+        ok: "الطرفان متساويان",
+        bad: "الطرفان لا يتساويان، وهذه مشكلة في القيود نفسها",
+        assets_hint: "ما في الصندوق، وما عند العملاء، وما على الموردين، وقيمة المخزون.",
+        claims_hint: "ما عليك للموردين، ورأس المال، وما ربحه المتجر حتى الآن.",
+        note: "كل رقم مقروء على طبيعة حسابه: الأصول والمصروفات بالمدين، والخصوم وحقوق الملكية والإيرادات بالدائن.",
+    },
+    en: {
+        title: "Balance sheet",
+        subtitle: "What the shop owns, what it owes, and what it has earned so far, all from the same entries.",
+        retry: "Try again",
+        error: "Could not load the balance sheet",
+        assets: "Assets",
+        liabilities: "Liabilities",
+        equity: "Equity",
+        revenue: "Revenue",
+        expenses: "Expenses",
+        profit: "Profit so far",
+        total: "Total",
+        check: "Assets = liabilities + equity + profit",
+        ok: "Both sides agree",
+        bad: "The two sides do not agree, which is a problem in the entries themselves",
+        assets_hint: "Cash on hand, what customers owe, what suppliers owe you, and stock value.",
+        claims_hint: "What you owe suppliers, the capital, and what the shop has earned so far.",
+        note: "Every figure reads on its account's own side: assets and expenses as debit, liabilities, equity and revenue as credit.",
+    },
+};
+
+function money(value: string | number) {
+    const shown = Number(value);
+    return formatCurrency(shown === 0 ? 0 : shown);
 }
 
 export default function BalanceSheetPage() {
-    const { t } = useI18n();
-    const [data, setData] = useState<BalanceSheetData | null>(null);
-    const [loading, setLoading] = useState(true);
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
+    const [sheet, setSheet] = useState<BalanceSheet | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setError(null);
+        try {
+            setSheet(await api<BalanceSheet>("/balance-sheet"));
+        } catch (e) {
+            setError(e instanceof Error ? e.message : text.error);
+        }
+    }, [text.error]);
 
     useEffect(() => {
-        const fetchBalanceSheet = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/accounting/balance-sheet`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const balanceData = await res.json();
-                    setData(balanceData);
-                }
-            } catch (error) {
-                console.error("Failed to fetch balance sheet:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchBalanceSheet();
-    }, []);
+        load();
+    }, [load]);
 
-    if (loading) return <BalanceSheetSkeleton />;
-
-    if (!data) return <div className="p-20 text-center font-black italic text-destructive">{t("Common.no_data")}</div>;
-
-    return (
-        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-6xl mx-auto">
-            <div className="relative">
-                <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
-                <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic">
-                    {t("Accounting.balance_sheet")}
-                </h1>
-                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{t("Accounting.balance_sheet_desc")}</p>
-            </div>
-
-            <Separator className="bg-primary/5 h-px" />
-
-            <div className="grid gap-8 md:grid-cols-3">
-                <Card className="border-none shadow-2xl shadow-emerald-500/5 bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden group hover:scale-[1.03] transition-all duration-500">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full -mr-16 -mt-16 blur-3xl opacity-20" />
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-widest opacity-70 group-hover:opacity-100 transition-opacity">{t("Accounting.total_assets")}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-emerald-500 tracking-tighter">{formatCurrency(data.totalAssets)}</div>
-                    </CardContent>
-                </Card>
-                <Card className="border-none shadow-2xl shadow-destructive/5 bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden group hover:scale-[1.03] transition-all duration-500">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-destructive/10 rounded-full -mr-16 -mt-16 blur-3xl opacity-20" />
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-widest opacity-70 group-hover:opacity-100 transition-opacity">{t("Accounting.total_liabilities")}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-destructive tracking-tighter">{formatCurrency(data.totalLiabilities)}</div>
-                    </CardContent>
-                </Card>
-                <Card className="border-none shadow-2xl shadow-primary/5 bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden group hover:scale-[1.03] transition-all duration-500">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full -mr-16 -mt-16 blur-3xl opacity-20" />
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-widest opacity-70 group-hover:opacity-100 transition-opacity">{t("Accounting.total_equity")}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-primary tracking-tighter">{formatCurrency(data.totalEquity)}</div>
+    if (!sheet) {
+        if (!error) return <Skeleton className="h-96 w-full rounded-[2rem]" />;
+        return (
+            <div className="max-w-2xl mx-auto pt-16">
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-8">
+                        <span className="font-bold text-destructive">{error}</span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
                     </CardContent>
                 </Card>
             </div>
+        );
+    }
 
-            <div className="grid gap-10 md:grid-cols-2">
-                <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden h-full flex flex-col">
-                    <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
-                        <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                            <div className="p-3 bg-emerald-500/10 rounded-2xl shadow-xl shadow-emerald-500/5">
-                                <TrendingUp className="h-7 w-7 text-emerald-500" />
-                            </div>
-                            {t("Accounting.assets")}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-8 flex-1">
-                        <div className="space-y-6">
-                            {data.assets.length === 0 ? (
-                                <p className="text-center text-muted-foreground py-12 font-medium">{t("Accounting.no_assets")}</p>
-                            ) : (
-                                data.assets.map((a) => (
-                                    <div key={a.id} className="flex justify-between items-center group/row p-4 rounded-2xl hover:bg-emerald-500/5 transition-all duration-300 border border-transparent hover:border-emerald-500/10">
-                                        <div className="flex flex-col gap-1">
-                                            <span className="text-lg font-black group-hover/row:text-emerald-600 transition-colors">{a.name}</span>
-                                            <span className="text-xs font-black text-muted-foreground/60 tracking-widest uppercase">{a.code}</span>
-                                        </div>
-                                        <span className="text-xl font-black text-emerald-500 group-hover/row:scale-110 transition-transform tracking-tighter">{formatCurrency(a.balance)}</span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
+    const claims = Number(sheet.liabilities) + Number(sheet.equity) + Number(sheet.profit);
 
-                <div className="space-y-10 flex flex-col items-stretch h-full">
-                    <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden flex-1 flex flex-col">
-                        <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
-                            <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                                <div className="p-3 bg-destructive/10 rounded-2xl shadow-xl shadow-destructive/5">
-                                    <TrendingDown className="h-7 w-7 text-destructive" />
-                                </div>
-                                {t("Accounting.liabilities")}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-8 flex-1">
-                            <div className="space-y-6">
-                                {data.liabilities.length === 0 ? (
-                                    <p className="text-center text-muted-foreground py-8 font-medium">{t("Accounting.no_liabilities")}</p>
-                                ) : (
-                                    data.liabilities.map((l) => (
-                                        <div key={l.id} className="flex justify-between items-center group/row p-4 rounded-2xl hover:bg-destructive/5 transition-all duration-300 border border-transparent hover:border-destructive/10">
-                                            <div className="flex flex-col gap-1">
-                                                <span className="text-lg font-black group-hover/row:text-destructive transition-colors">{l.name}</span>
-                                                <span className="text-xs font-black text-muted-foreground/60 tracking-widest uppercase">{l.code}</span>
-                                            </div>
-                                            <span className="text-xl font-black text-destructive group-hover/row:scale-110 transition-transform tracking-tighter">{formatCurrency(l.balance)}</span>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden flex-1 flex flex-col">
-                        <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
-                            <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                                <div className="p-3 bg-primary/10 rounded-2xl shadow-xl shadow-primary/5">
-                                    <Scale className="h-7 w-7 text-primary" />
-                                </div>
-                                {t("Accounting.equity")}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="p-8 flex-1">
-                            <div className="space-y-6">
-                                {data.equity.length === 0 ? (
-                                    <p className="text-center text-muted-foreground py-8 font-medium">{t("Accounting.no_equity")}</p>
-                                ) : (
-                                    data.equity.map((e) => (
-                                        <div key={e.id} className="flex justify-between items-center group/row p-4 rounded-2xl hover:bg-primary/5 transition-all duration-300 border border-transparent hover:border-primary/10">
-                                            <div className="flex flex-col gap-1">
-                                                <span className="text-lg font-black group-hover/row:text-primary transition-colors">{e.name}</span>
-                                                <span className="text-xs font-black text-muted-foreground/60 tracking-widest uppercase">{e.code}</span>
-                                            </div>
-                                            <span className="text-xl font-black text-primary group-hover/row:scale-110 transition-transform tracking-tighter">{formatCurrency(e.balance)}</span>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-
-            <Card className={cn(
-                "border-none shadow-[0_32px_64px_-12px_rgba(0,0,0,0.1)] backdrop-blur-3xl p-10 flex flex-col md:flex-row items-center justify-between rounded-[3rem] gap-8",
-                data.isBalanced ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600" : "bg-destructive/10 border-destructive/20 text-destructive"
-            )}>
-                <div className="flex items-center gap-6">
-                    <div className={cn("p-5 rounded-3xl shadow-2xl backdrop-blur-md", data.isBalanced ? "bg-emerald-500/20" : "bg-destructive/20")}>
-                        {data.isBalanced ? (
-                            <CheckCircle2 className="h-12 w-12" />
-                        ) : (
-                            <AlertTriangle className="h-12 w-12" />
-                        )}
-                    </div>
+    const rows = (items: { label: string; value: string | number; hint?: string }[]) => (
+        <div className="divide-y divide-primary/5">
+            {items.map((item) => (
+                <div key={item.label} className="flex items-start justify-between gap-6 px-8 py-5">
                     <div>
-                        <h3 className="text-3xl font-black tracking-tight">{data.isBalanced ? t("Accounting.balanced") : t("Accounting.imbalance")}</h3>
-                        <p className="text-lg font-medium opacity-80 mt-1">
-                            {t("Accounting.financial_equation")}
-                        </p>
+                        <div className="font-bold">{item.label}</div>
+                        {item.hint ? (
+                            <div className="text-xs font-medium text-muted-foreground mt-1 max-w-xs">{item.hint}</div>
+                        ) : null}
                     </div>
+                    <div className="font-black tabular-nums text-lg whitespace-nowrap">{money(item.value)}</div>
                 </div>
-                <div className="text-3xl font-black bg-background/50 px-8 py-4 rounded-2xl border border-white/10 shadow-inner tracking-tighter">
-                    {formatCurrency(data.totalAssets)} <span className="text-sm font-bold mx-4 opacity-50">=</span> {formatCurrency(data.totalLiabilities + data.totalEquity)}
-                </div>
-            </Card>
+            ))}
         </div>
     );
-}
 
-function BalanceSheetSkeleton() {
     return (
-        <div className="space-y-10 py-12 px-4 max-w-6xl mx-auto animate-pulse">
-            <Skeleton className="h-16 w-1/2 rounded-2xl" />
-            <div className="grid gap-8 md:grid-cols-3">
-                <Skeleton className="h-32 rounded-[2.5rem]" />
-                <Skeleton className="h-32 rounded-[2.5rem]" />
-                <Skeleton className="h-32 rounded-[2.5rem]" />
+        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-5xl mx-auto">
+            <div>
+                <h1 className="text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
+                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
             </div>
-            <div className="grid gap-10 md:grid-cols-2">
-                <Skeleton className="h-[600px] rounded-[3rem]" />
-                <div className="space-y-10">
-                    <Skeleton className="h-64 rounded-[3rem]" />
-                    <Skeleton className="h-64 rounded-[3rem]" />
+
+            <div className="grid gap-6 md:grid-cols-2">
+                <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                    <CardContent className="p-0">
+                        <div className="flex items-center justify-between px-8 py-5 border-b border-primary/5">
+                            <h2 className="text-xl font-black">{text.assets}</h2>
+                            <span className="text-2xl font-black tabular-nums text-primary">{money(sheet.assets)}</span>
+                        </div>
+                        {rows([{ label: text.assets, value: sheet.assets, hint: text.assets_hint }])}
+                    </CardContent>
+                </Card>
+
+                <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                    <CardContent className="p-0">
+                        <div className="flex items-center justify-between px-8 py-5 border-b border-primary/5">
+                            <h2 className="text-xl font-black">{text.liabilities} + {text.equity}</h2>
+                            <span className="text-2xl font-black tabular-nums text-primary">{money(claims)}</span>
+                        </div>
+                        {rows([
+                            { label: text.liabilities, value: sheet.liabilities, hint: text.claims_hint },
+                            { label: text.equity, value: sheet.equity },
+                            { label: text.profit, value: sheet.profit },
+                        ])}
+                    </CardContent>
+                </Card>
+            </div>
+
+            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                <CardContent className="p-0">
+                    <div className="flex items-center justify-between px-8 py-5 border-b border-primary/5">
+                        <h2 className="text-xl font-black">{text.total}</h2>
+                    </div>
+                    {rows([
+                        { label: text.assets, value: sheet.assets },
+                        { label: `${text.liabilities} + ${text.equity} + ${text.profit}`, value: claims },
+                    ])}
+                </CardContent>
+            </Card>
+
+            <div
+                className={
+                    "flex items-center gap-3 rounded-[1.5rem] px-6 py-5 font-bold " +
+                    (sheet.balanced ? "bg-emerald-500/10 text-emerald-700" : "bg-destructive/10 text-destructive")
+                }
+            >
+                {sheet.balanced ? <CheckCircle2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
+                <div>
+                    <div className="font-black">{sheet.balanced ? text.ok : text.bad}</div>
+                    <div className="text-sm font-bold opacity-80">{text.check}</div>
                 </div>
             </div>
+
+            <p className="text-sm font-bold text-muted-foreground">{text.note}</p>
         </div>
     );
 }

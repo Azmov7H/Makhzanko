@@ -3,7 +3,7 @@
 import { useI18n } from "@/lib/i18n/context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { BookOpen, FileBarChart, Landmark } from "lucide-react";
+import { BookOpen, FileBarChart, Landmark, Scale } from "lucide-react";
 
 export default function AccountingPage() {
     const { t } = useI18n();
@@ -26,6 +26,14 @@ export default function AccountingPage() {
             bg: "bg-purple-500/10",
         },
         {
+            title: t("Accounting.balance_sheet"),
+            description: t("Accounting.balance_sheet_desc"),
+            href: "/dashboard/finance/accounting/balance-sheet",
+            icon: Scale,
+            color: "text-amber-500",
+            bg: "bg-amber-500/10",
+        },
+        {
             title: t("Accounting.treasury"),
             description: t("Accounting.treasury_desc"),
             href: "/dashboard/finance/accounting/treasury",
@@ -37,9 +45,8 @@ export default function AccountingPage() {
 
     return (
         <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20">
-            <div className="relative">
-                <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
-                <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic">
+            <div>
+                <h1 className="text-5xl font-black tracking-tight text-foreground italic">
                     {t("Accounting.title")}
                 </h1>
                 <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">
