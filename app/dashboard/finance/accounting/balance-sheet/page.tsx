@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
 import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,9 +59,15 @@ const TEXT = {
     },
 };
 
+/** Money in a ledger keeps its piasters: a 62.50 balance must not print as 63. */
 function money(value: string | number) {
     const shown = Number(value);
-    return formatCurrency(shown === 0 ? 0 : shown);
+    return new Intl.NumberFormat("en-EG", {
+        style: "currency",
+        currency: "EGP",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(shown === 0 ? 0 : shown);
 }
 
 export default function BalanceSheetPage() {
