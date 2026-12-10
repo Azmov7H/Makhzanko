@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { BookOpen } from "lucide-react";
-import { formatCurrency, cn } from "@/lib/utils";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import {
     Table,
     TableBody,
@@ -13,163 +13,198 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Calculator, ChevronLeft, Landmark, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface JournalTransaction {
+type Account = {
     id: string;
-    accountId: string;
-    type: "DEBIT" | "CREDIT";
-    amount: number;
-    account: {
-        code: string;
-        name: string;
-    };
+    code: string;
+    name: string;
+    kind: "asset" | "liability" | "equity" | "revenue" | "expense";
+    balance: string;
+};
+
+const TEXT = {
+    ar: {
+        title: "الأستاذ العام",
+        subtitle: "اختر حساباً لترى كل حركة مرّت به، ورصيده بعد كل حركة.",
+        retry: "حاول مرة أخرى",
+        error: "تعذّر تحميل الحسابات",
+        code: "الكود",
+        account: "الحساب",
+        kind: "النوع",
+        balance: "الرصيد الآن",
+        empty: "لا توجد حسابات بعد.",
+        open: "عرض الأستاذ",
+        note: "كل رصيد معروض على طبيعته: الأصول والمصروفات بالمدين، والخصوم وحقوق الملكية والإيرادات بالدائن.",
+        kinds: {
+            asset: "أصول",
+            liability: "خصوم",
+            equity: "حقوق ملكية",
+            revenue: "إيرادات",
+            expense: "مصروفات",
+        },
+    },
+    en: {
+        title: "General ledger",
+        subtitle: "Pick an account to see every movement that touched it, and where it stood after each one.",
+        retry: "Try again",
+        error: "Could not load the accounts",
+        code: "Code",
+        account: "Account",
+        kind: "Kind",
+        balance: "Balance now",
+        empty: "No accounts yet.",
+        open: "Open ledger",
+        note: "Each balance is shown on its natural side: assets and expenses as debit, liabilities, equity and revenue as credit.",
+        kinds: {
+            asset: "Assets",
+            liability: "Liabilities",
+            equity: "Equity",
+            revenue: "Revenue",
+            expense: "Expenses",
+        },
+    },
+};
+
+/** Credit-normal accounts read the other way round, so capital is never shown as a minus. */
+function naturalBalance(account: Account) {
+    const value = Number(account.balance);
+    const creditNormal = account.kind === "liability" || account.kind === "equity" || account.kind === "revenue";
+    const shown = creditNormal ? -value : value;
+    return shown === 0 ? 0 : shown;
 }
 
-interface JournalEntry {
-    id: string;
-    date: string;
-    description: string;
-    reference?: string | null;
-    transactions: JournalTransaction[];
+function KindIcon({ kind }: { kind: Account["kind"] }) {
+    const className = "h-4 w-4";
+    switch (kind) {
+        case "asset":
+            return <Wallet className={className} />;
+        case "liability":
+            return <TrendingDown className={className} />;
+        case "equity":
+            return <Landmark className={className} />;
+        case "revenue":
+            return <TrendingUp className={className} />;
+        default:
+            return <Calculator className={className} />;
+    }
 }
 
-export default function LedgerPage() {
-    const { t, locale } = useI18n();
-    const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
-    const [loading, setLoading] = useState(true);
+export default function LedgerIndexPage() {
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
+    const [accounts, setAccounts] = useState<Account[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setError(null);
+        try {
+            setAccounts(await api<Account[]>("/accounts"));
+        } catch (e) {
+            setError(e instanceof Error ? e.message : text.error);
+        }
+    }, [text.error]);
 
     useEffect(() => {
-        const fetchEntries = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/accounting/journal`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    setJournalEntries(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch ledger entries:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchEntries();
-    }, []);
+        load();
+    }, [load]);
 
-    if (loading) return <LedgerSkeleton />;
+    if (!accounts) {
+        if (!error) return <Skeleton className="h-96 w-full rounded-[2rem]" />;
+        return (
+            <div className="max-w-2xl mx-auto pt-16">
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-8">
+                        <span className="font-bold text-destructive">{error}</span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-6xl mx-auto">
-            <div className="relative">
-                <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
-                <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic">
-                    {t("Accounting.ledger")}
-                </h1>
-                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{t("Accounting.ledger_desc")}</p>
+        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-5xl mx-auto">
+            <div>
+                <h1 className="text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
+                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
             </div>
 
-            <Separator className="bg-primary/5 h-px" />
+            <p className="text-sm font-bold text-muted-foreground">{text.note}</p>
 
-            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl overflow-hidden rounded-[3rem] group">
-                <CardHeader className="bg-primary/5 border-b border-primary/5 p-8 flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                            <div className="p-3 bg-primary/10 rounded-2xl shadow-xl shadow-primary/5 group-hover:scale-110 transition-transform duration-500">
-                                <BookOpen className="h-7 w-7 text-primary" />
-                            </div>
-                            {t("Accounting.journal_entries")}
-                        </CardTitle>
-                        <CardDescription className="text-base font-medium mt-1">{t("Accounting.journal_consolidated_desc")}</CardDescription>
-                    </div>
-                </CardHeader>
+            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
                 <CardContent className="p-0">
-                    <Table>
-                        <TableHeader className="bg-muted/30">
-                            <TableRow className="hover:bg-transparent border-primary/5 h-16">
-                                <TableHead className="px-8 text-xs font-black uppercase tracking-widest w-[140px]">{t("Common.date")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest">{t("Common.description")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest">{t("Accounting.account_details")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest text-end w-[180px] px-8">{t("Accounting.debit")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest text-end w-[180px] px-8">{t("Accounting.credit")}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {journalEntries.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="h-64 text-center text-muted-foreground font-medium text-lg italic">
-                                        {t("Accounting.no_transactions")}
-                                    </TableCell>
+                    {accounts.length === 0 ? (
+                        <div className="p-16 text-center font-bold text-muted-foreground">{text.empty}</div>
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow className="border-primary/5">
+                                    <TableHead className="text-start font-black text-xs uppercase tracking-widest text-muted-foreground px-8">
+                                        {text.code}
+                                    </TableHead>
+                                    <TableHead className="text-start font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                        {text.account}
+                                    </TableHead>
+                                    <TableHead className="text-start font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                        {text.kind}
+                                    </TableHead>
+                                    <TableHead className="text-end font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                        {text.balance}
+                                    </TableHead>
+                                    <TableHead className="px-8" />
                                 </TableRow>
-                            ) : (
-                                journalEntries.map((entry) => (
-                                    <TableRow key={entry.id} className="border-primary/5 hover:bg-primary/[0.02] transition-colors align-top group/row">
-                                        <TableCell className="px-8 py-6 font-bold text-sm tracking-tight opacity-70">
-                                            {new Date(entry.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
-                                        </TableCell>
-                                        <TableCell className="py-6">
-                                            <div className="flex flex-col gap-1">
-                                                <span className="font-black text-base group-hover/row:text-primary transition-colors">{entry.description}</span>
-                                                <span className="text-[10px] font-black text-muted-foreground uppercase bg-muted/50 w-fit px-2 py-0.5 rounded-lg tracking-widest">{t("Accounting.reference")}: {entry.reference || "N/A"}</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="p-0">
-                                            <div className="flex flex-col">
-                                                {entry.transactions.map((t, idx) => (
-                                                    <div key={t.id} className={cn(
-                                                        "py-4 px-6 border-l-2 border-primary/10 flex flex-col justify-center min-h-[70px] group/item hover:bg-primary/[0.03] transition-colors",
-                                                        idx !== entry.transactions.length - 1 && "border-b border-primary/5"
-                                                    )}>
-                                                        <span className="font-bold text-sm group-item-hover:translate-x-1 transition-transform">{t.account.name}</span>
-                                                        <span className="text-[10px] font-black text-muted-foreground font-mono tracking-tighter uppercase">{t.account.code}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="p-0 text-end px-8">
-                                            <div className="flex flex-col">
-                                                {entry.transactions.map((tx, idx) => (
-                                                    <div key={tx.id} className={cn(
-                                                        "py-4 flex items-center justify-end min-h-[70px] font-black text-sm tracking-tighter",
-                                                        idx !== entry.transactions.length - 1 && "border-b border-primary/5"
-                                                    )}>
-                                                        {tx.type === "DEBIT" ? formatCurrency(Number(tx.amount)) : <span className="opacity-10 text-xs">—</span>}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="p-0 text-end px-8">
-                                            <div className="flex flex-col">
-                                                {entry.transactions.map((tx, idx) => (
-                                                    <div key={tx.id} className={cn(
-                                                        "py-4 flex items-center justify-end min-h-[70px] font-black text-sm tracking-tighter text-destructive/80",
-                                                        idx !== entry.transactions.length - 1 && "border-b border-primary/5"
-                                                    )}>
-                                                        {tx.type === "CREDIT" ? formatCurrency(Number(tx.amount)) : <span className="opacity-10 text-xs">—</span>}
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                            </TableHeader>
+                            <TableBody>
+                                {accounts.map((account) => {
+                                    const value = naturalBalance(account);
+                                    return (
+                                        <TableRow key={account.id} className="border-primary/5">
+                                            <TableCell className="px-8 font-mono font-black text-sm">{account.code}</TableCell>
+                                            <TableCell className="font-bold">
+                                                <Link
+                                                    href={`/dashboard/finance/accounting/ledger/${account.code}`}
+                                                    className="hover:text-primary transition-colors"
+                                                >
+                                                    {account.name}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full gap-1">
+                                                    <KindIcon kind={account.kind} />
+                                                    {text.kinds[account.kind]}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell
+                                                className={
+                                                    "text-end font-black tabular-nums " +
+                                                    (value === 0 ? "text-muted-foreground" : "")
+                                                }
+                                            >
+                                                {formatCurrency(value)}
+                                            </TableCell>
+                                            <TableCell className="px-8 text-end">
+                                                <Button asChild variant="ghost" className="rounded-xl font-black text-xs gap-1">
+                                                    <Link href={`/dashboard/finance/accounting/ledger/${account.code}`}>
+                                                        {text.open}
+                                                        <ChevronLeft className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" />
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
+                    )}
                 </CardContent>
             </Card>
-        </div>
-    );
-}
-
-function LedgerSkeleton() {
-    return (
-        <div className="space-y-10 py-12 px-4 max-w-7xl mx-auto animate-pulse">
-            <Skeleton className="h-20 w-1/3 rounded-xl" />
-            <Skeleton className="h-96 w-full rounded-[3rem]" />
         </div>
     );
 }
