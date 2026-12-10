@@ -112,8 +112,7 @@ export default function TreasuryPage() {
     return (
         <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
-                <div className="relative">
-                    <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
+                <div>
                     <h1 className="text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
                     <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
                 </div>
@@ -163,16 +162,13 @@ export default function TreasuryPage() {
                 </Card>
 
                 <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
-                    <CardHeader className="bg-primary/5 border-b border-primary/5 pb-4">
+                    <CardHeader className="pb-2">
                         <CardTitle className="text-xs font-black text-muted-foreground tracking-widest">
                             {text.movements}
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4 pt-6">
-                        <div className="flex justify-between items-center">
-                            <span className="text-sm font-bold text-muted-foreground">{text.movements}</span>
-                            <span className="text-base font-black">{movements.length}</span>
-                        </div>
+                    <CardContent className="space-y-4 pt-4">
+                        <div className="text-5xl font-black tracking-tighter">{movements.length}</div>
                         <div className="flex justify-between items-center">
                             <span className="text-sm font-bold text-muted-foreground">{text.lastMovement}</span>
                             <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full">
