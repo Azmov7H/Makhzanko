@@ -137,7 +137,7 @@ export default function BalanceSheetPage() {
                             <h2 className="text-xl font-black">{text.assets}</h2>
                             <span className="text-2xl font-black tabular-nums text-primary">{money(sheet.assets)}</span>
                         </div>
-                        {rows([{ label: text.assets, value: sheet.assets, hint: text.assets_hint }])}
+                        <p className="px-8 py-5 text-sm font-medium text-muted-foreground">{text.assets_hint}</p>
                     </CardContent>
                 </Card>
 
@@ -155,18 +155,6 @@ export default function BalanceSheetPage() {
                     </CardContent>
                 </Card>
             </div>
-
-            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
-                <CardContent className="p-0">
-                    <div className="flex items-center justify-between px-8 py-5 border-b border-primary/5">
-                        <h2 className="text-xl font-black">{text.total}</h2>
-                    </div>
-                    {rows([
-                        { label: text.assets, value: sheet.assets },
-                        { label: `${text.liabilities} + ${text.equity} + ${text.profit}`, value: claims },
-                    ])}
-                </CardContent>
-            </Card>
 
             <div
                 className={
