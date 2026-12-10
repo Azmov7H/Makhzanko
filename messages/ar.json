@@ -160,6 +160,8 @@
     "settings": "الإعدادات",
     "accounting": "المحاسبة",
     "treasury": "الخزينة",
+    "chart_of_accounts": "دليل الحسابات",
+    "journal": "اليومية",
     "treasury_desc": "إدارة الخزينة والسيولة النقدية",
     "current_balance": "الرصيد الحالي",
     "cash_in_hand": "إجمالي النقدية بالخزينة",
