@@ -160,6 +160,8 @@
         "settings": "Settings",
         "accounting": "Accounting",
         "treasury": "Treasury",
+        "chart_of_accounts": "Chart of accounts",
+        "journal": "Journal",
         "treasury_desc": "Manage your company's cash and safe balances",
         "current_balance": "Current Balance",
         "cash_in_hand": "Total cash in hand",
