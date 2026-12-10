@@ -40,7 +40,7 @@ export function DashboardContainer({
                 <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
                     {announcements}
 
-                    <main className="flex-1 p-4 sm:p-6 relative">
+                    <main className="flex-1 p-4 pb-28 sm:p-6 relative">
                         {/* Subtle background glow - very low opacity */}
                         <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/2 rounded-full blur-[120px] -z-10 pointer-events-none" />
 

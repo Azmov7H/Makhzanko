@@ -180,7 +180,7 @@ export function ChatBot({ locale = "en" }: { locale?: string }) {
     };
 
     return (
-        <div className={cn("fixed bottom-6 z-50", isRtl ? "left-6" : "right-6", isRtl ? "rtl" : "ltr")}>
+        <div className={cn("fixed bottom-4 z-50 sm:bottom-6", isRtl ? "left-4 sm:left-6" : "right-4 sm:right-6", isRtl ? "rtl" : "ltr")}>
             <AnimatePresence>
                 {!isOpen && (
                     <motion.button
@@ -190,7 +190,7 @@ export function ChatBot({ locale = "en" }: { locale?: string }) {
                         whileHover={{ scale: 1.05, y: -5 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsOpen(true)}
-                        className="group relative flex items-center gap-4 bg-slate-950 dark:bg-white text-white dark:text-slate-950 px-8 py-5 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_50px_rgba(255,255,255,0.1)] transition-all border border-white/10 dark:border-slate-200 overflow-hidden"
+                        className="group relative flex items-center gap-4 bg-slate-950 dark:bg-white text-white dark:text-slate-950 p-3 sm:px-8 sm:py-5 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.3)] dark:shadow-[0_20px_50px_rgba(255,255,255,0.1)] transition-all border border-white/10 dark:border-slate-200 overflow-hidden"
                     >
                         {/* Background Pulse Effect */}
                         <div className="absolute inset-0 bg-gradient-to-tr from-primary/20 via-transparent to-primary/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
@@ -204,7 +204,7 @@ export function ChatBot({ locale = "en" }: { locale?: string }) {
                                 <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 border-2 border-slate-950 dark:border-white"></span>
                             </div>
                         </div>
-                        <div className="flex flex-col items-start relative z-10">
+                        <div className="hidden sm:flex flex-col items-start relative z-10">
                             <span className="font-black text-[10px] uppercase tracking-[0.3em] text-emerald-500 mb-0.5">{isRtl ? "المساعد الذكي" : "AI ANALYST"}</span>
                             <span className="font-bold text-sm tracking-tight">{isRtl ? "كيف يمكنني مساعدتك؟" : "How can I help you?"}</span>
                         </div>
