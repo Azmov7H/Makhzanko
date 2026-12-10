@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ArrowUpCircle, ArrowDownCircle, Loader2, Plus, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api } from "@/lib/api/v1";
 
 interface TreasuryActionsProps {
     onSuccess?: () => void;
@@ -43,30 +43,20 @@ export function TreasuryActions({ onSuccess }: TreasuryActionsProps) {
 
         setIsPending(true);
         try {
-            const token = getAuthToken();
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/accounting/treasury/transaction`, {
+            await api("/treasury/movements", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`
-                },
                 body: JSON.stringify({
-                    type: actionType,
+                    direction: actionType === "DEBIT" ? "in" : "out",
                     amount: parseFloat(amount),
-                    description: description
-                })
+                    description: description.trim(),
+                }),
             });
-
-            if (!res.ok) {
-                const error = await res.json();
-                throw new Error(error.message || "Transaction failed");
-            }
 
             toast.success(t("Dashboard.transaction_success"));
             setOpen(false);
             if (onSuccess) onSuccess();
-        } catch (error: any) {
-            toast.error(error.message || t("Dashboard.transaction_error"));
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : t("Dashboard.transaction_error"));
         } finally {
             setIsPending(false);
         }
@@ -110,15 +100,14 @@ export function TreasuryActions({ onSuccess }: TreasuryActionsProps) {
                         <div className="space-y-3">
                             <Label className="text-xs font-black uppercase tracking-widest opacity-60 px-1">{t("Dashboard.amount_label")}</Label>
                             <div className="relative group">
-                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground/30 font-black">$</div>
-                                <Input
+                                        <Input
                                     type="number"
                                     min="0.01"
                                     step="0.01"
                                     placeholder="0.00"
                                     value={amount}
                                     onChange={(e) => setAmount(e.target.value)}
-                                    className="h-14 pl-10 bg-background/50 border-primary/5 rounded-2xl text-lg font-black tracking-tight focus:ring-primary/20 focus:border-primary/20 transition-all placeholder:text-muted-foreground/20"
+                                    className="h-14 bg-background/50 border-primary/5 rounded-2xl text-lg font-black tracking-tight focus:ring-primary/20 focus:border-primary/20 transition-all placeholder:text-muted-foreground/20"
                                 />
                             </div>
                         </div>
