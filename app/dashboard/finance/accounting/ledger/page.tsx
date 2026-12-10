@@ -14,7 +14,6 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Calculator, ChevronLeft, Landmark, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
 import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -76,6 +75,17 @@ function naturalBalance(account: Account) {
     const creditNormal = account.kind === "liability" || account.kind === "equity" || account.kind === "revenue";
     const shown = creditNormal ? -value : value;
     return shown === 0 ? 0 : shown;
+}
+
+/** Money in a ledger keeps its piasters: a 62.50 balance must not print as 63. */
+function money(value: string | number) {
+    const shown = Number(value);
+    return new Intl.NumberFormat("en-EG", {
+        style: "currency",
+        currency: "EGP",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(shown === 0 ? 0 : shown);
 }
 
 function KindIcon({ kind }: { kind: Account["kind"] }) {
@@ -187,7 +197,7 @@ export default function LedgerIndexPage() {
                                                     (value === 0 ? "text-muted-foreground" : "")
                                                 }
                                             >
-                                                {formatCurrency(value)}
+                                                {money(value)}
                                             </TableCell>
                                             <TableCell className="px-8 text-end">
                                                 <Button asChild variant="ghost" className="rounded-xl font-black text-xs gap-1">
