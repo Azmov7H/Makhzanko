@@ -1,121 +1,192 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { History, ScrollText } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
-import { History, FileText } from "lucide-react";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface JournalTransaction {
+type Line = {
     id: string;
     accountId: string;
-    type: "DEBIT" | "CREDIT";
-    amount: number;
-    account: {
-        code: string;
-        name: string;
-    };
-}
+    code: string;
+    name: string;
+    debit: string;
+    credit: string;
+    memo: string;
+};
 
-interface JournalEntry {
+type Entry = {
     id: string;
-    date: string;
+    number: number;
+    entryDate: string;
     description: string;
-    reference?: string | null;
-    transactions: JournalTransaction[];
-}
+    source: string;
+    sourceId: string | null;
+    createdAt: string;
+    total: string;
+    lines: Line[];
+};
 
-export default function JournalEntriesPage() {
-    const { t, locale } = useI18n();
-    const [entries, setEntries] = useState<JournalEntry[]>([]);
-    const [loading, setLoading] = useState(true);
+const TEXT = {
+    ar: {
+        title: "اليومية",
+        subtitle: "كل حركة في المتجر مسجلة بقيدها: طرف مدين وطرف دائن متساويان.",
+        retry: "حاول مرة أخرى",
+        error: "تعذّر تحميل اليومية",
+        empty: "لا توجد قيود بعد. أول عملية بيع أو شراء أو مصروف أو حركة خزينة ستظهر هنا.",
+        number: "القيد",
+        date: "التاريخ",
+        description: "البيان",
+        source: "المصدر",
+        debit: "مدين",
+        credit: "دائن",
+        total: "الإجمالي",
+        balanced: "متوازن",
+        sources: {
+            manual: "قيد يدوي",
+            sale: "بيع",
+            purchase: "شراء",
+            expense: "مصروف",
+            treasury: "خزينة",
+        } as Record<string, string>,
+    },
+    en: {
+        title: "Journal",
+        subtitle: "Every movement in the shop with its own entry: two equal sides, debit and credit.",
+        retry: "Try again",
+        error: "Could not load the journal",
+        empty: "No entries yet. The first sale, purchase, expense or treasury movement appears here.",
+        number: "Entry",
+        date: "Date",
+        description: "Description",
+        source: "Source",
+        debit: "Debit",
+        credit: "Credit",
+        total: "Total",
+        balanced: "Balanced",
+        sources: {
+            manual: "Manual entry",
+            sale: "Sale",
+            purchase: "Purchase",
+            expense: "Expense",
+            treasury: "Treasury",
+        } as Record<string, string>,
+    },
+};
+
+export default function JournalPage() {
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
+    const [entries, setEntries] = useState<Entry[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setError(null);
+        try {
+            setEntries(await api<Entry[]>("/journal"));
+        } catch (e) {
+            setError(e instanceof Error ? e.message : text.error);
+        }
+    }, [text.error]);
 
     useEffect(() => {
-        const fetchEntries = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/accounting/journal`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    setEntries(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch journal entries:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchEntries();
-    }, []);
+        load();
+    }, [load]);
 
-    if (loading) return <JournalSkeleton />;
+    if (!entries) {
+        if (!error) return <Skeleton className="h-96 w-full rounded-[2rem]" />;
+        return (
+            <div className="max-w-2xl mx-auto pt-16">
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-8">
+                        <span className="font-bold text-destructive">{error}</span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20">
-            <div className="relative">
-                <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
-                <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic">
-                    {t("Accounting.journal_entries")}
-                </h1>
-                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{t("Accounting.journal_desc")}</p>
+        <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-5xl mx-auto">
+            <div>
+                <h1 className="text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
+                <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
             </div>
 
-            <div className="space-y-8">
-                {entries.map(entry => (
-                    <Card key={entry.id} className="overflow-hidden border-none shadow-2xl shadow-primary/5 bg-card/60 backdrop-blur-2xl rounded-[2.5rem] group hover:shadow-primary/10 transition-all duration-500">
-                        <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
-                            <div className="flex justify-between items-start">
-                                <div className="flex items-center gap-5">
-                                    <div className="bg-primary/10 p-4 rounded-2xl text-primary shadow-xl shadow-primary/5 group-hover:scale-110 transition-transform duration-500">
-                                        <FileText className="h-7 w-7" />
-                                    </div>
-                                    <div>
-                                        <CardTitle className="text-2xl font-black italic mb-1 group-hover:text-primary transition-colors">{entry.description}</CardTitle>
-                                        <div className="flex items-center gap-2 text-sm font-bold text-muted-foreground/70">
-                                            <span className="bg-muted px-2 py-0.5 rounded-lg">
-                                                {new Date(entry.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
-                                            </span>
-                                            <span className="opacity-30">•</span>
-                                            <span>{t("Accounting.reference")}: <span className="text-foreground">{entry.reference || "N/A"}</span></span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <span className="text-[10px] text-muted-foreground font-black tracking-[0.2em] uppercase bg-background/50 px-4 py-1.5 rounded-xl border border-primary/10 shadow-inner">
-                                    ID: {entry.id.split('-')[0]}
+            {entries.length === 0 ? (
+                <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem]">
+                    <CardContent className="flex flex-col items-center gap-4 p-16 text-center">
+                        <div className="p-4 bg-primary/10 rounded-3xl">
+                            <ScrollText className="h-8 w-8 text-primary" />
+                        </div>
+                        <p className="font-bold text-muted-foreground max-w-md">{text.empty}</p>
+                    </CardContent>
+                </Card>
+            ) : (
+                entries.map((entry) => (
+                    <Card
+                        key={entry.id}
+                        className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2.5rem] overflow-hidden"
+                    >
+                        <CardHeader className="bg-primary/5 border-b border-primary/5 p-6">
+                            <CardTitle className="flex flex-wrap items-center gap-3 text-xl font-black">
+                                <span className="p-2 bg-primary/10 rounded-xl">
+                                    <History className="h-5 w-5 text-primary" />
                                 </span>
-                            </div>
+                                <span>#{entry.number}</span>
+                                <span className="font-bold text-base">{entry.description}</span>
+                                <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full">
+                                    {text.sources[entry.source] ?? entry.source}
+                                </Badge>
+                                <Badge className="bg-emerald-500/10 text-emerald-600 border-none font-black text-[10px] rounded-full">
+                                    {text.balanced}
+                                </Badge>
+                            </CardTitle>
+                            <CardDescription className="text-sm font-bold mt-1">{entry.entryDate}</CardDescription>
                         </CardHeader>
                         <CardContent className="p-0">
                             <Table>
-                                <TableHeader className="bg-muted/30">
-                                    <TableRow className="h-14 hover:bg-transparent border-primary/5">
-                                        <TableHead className="px-8 text-xs font-black uppercase tracking-widest">{t("Accounting.account")}</TableHead>
-                                        <TableHead className="text-xs font-black uppercase tracking-widest text-end w-[180px] px-8">{t("Accounting.debit")}</TableHead>
-                                        <TableHead className="text-xs font-black uppercase tracking-widest text-end w-[180px] px-8">{t("Accounting.credit")}</TableHead>
+                                <TableHeader>
+                                    <TableRow className="border-primary/5">
+                                        <TableHead className="text-start font-black text-xs uppercase tracking-widest text-muted-foreground px-6">
+                                            {text.description}
+                                        </TableHead>
+                                        <TableHead className="text-end font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                            {text.debit}
+                                        </TableHead>
+                                        <TableHead className="text-end font-black text-xs uppercase tracking-widest text-muted-foreground px-6">
+                                            {text.credit}
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {entry.transactions.map((tx) => (
-                                        <TableRow key={tx.id} className="border-primary/5 hover:bg-primary/[0.02] transition-colors group/row">
-                                            <TableCell className="py-5 px-8">
-                                                <div className="flex items-center gap-3">
-                                                    <span className="font-black text-primary bg-primary/10 px-2 py-0.5 rounded-lg text-xs tracking-tighter">{tx.account.code}</span>
-                                                    <span className="text-base font-bold group-hover/row:translate-x-1 transition-transform">{tx.account.name}</span>
-                                                </div>
+                                    {entry.lines.map((line) => (
+                                        <TableRow key={line.id} className="border-primary/5">
+                                            <TableCell className="px-6">
+                                                <span className="font-mono text-xs text-muted-foreground me-2">{line.code}</span>
+                                                <span className="font-bold">{line.name}</span>
                                             </TableCell>
-                                            <TableCell className="py-5 text-end px-8">
-                                                {tx.type === "DEBIT" ? (
-                                                    <span className="font-black text-lg tracking-tighter">{Number(tx.amount).toLocaleString()}</span>
-                                                ) : <span className="opacity-10">—</span>}
+                                            <TableCell className="text-end font-black tabular-nums">
+                                                {Number(line.debit) > 0 ? formatCurrency(Number(line.debit)) : "—"}
                                             </TableCell>
-                                            <TableCell className="py-5 text-end px-8">
-                                                {tx.type === "CREDIT" ? (
-                                                    <span className="font-black text-lg tracking-tighter">{Number(tx.amount).toLocaleString()}</span>
-                                                ) : <span className="opacity-10">—</span>}
+                                            <TableCell className="px-6 text-end font-black tabular-nums">
+                                                {Number(line.credit) > 0 ? formatCurrency(Number(line.credit)) : "—"}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -123,28 +194,8 @@ export default function JournalEntriesPage() {
                             </Table>
                         </CardContent>
                     </Card>
-                ))}
-
-                {entries.length === 0 && (
-                    <div className="flex flex-col items-center justify-center py-32 bg-muted/20 rounded-[3rem] border-2 border-dashed border-primary/10 animate-pulse">
-                        <History className="h-20 w-20 text-muted-foreground/20 mb-6" />
-                        <p className="text-muted-foreground font-black text-xl italic">{t("Accounting.no_entries")}</p>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
-}
-
-function JournalSkeleton() {
-    return (
-        <div className="space-y-10 py-12 px-4 max-w-7xl mx-auto animate-pulse">
-            <Skeleton className="h-20 w-1/3 rounded-xl" />
-            <div className="space-y-8">
-                {[1, 2].map(i => (
-                    <Skeleton key={i} className="h-64 rounded-[2.5rem]" />
-                ))}
-            </div>
+                ))
+            )}
         </div>
     );
 }

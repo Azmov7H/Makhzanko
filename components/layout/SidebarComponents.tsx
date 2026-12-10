@@ -22,7 +22,9 @@ import {
     Undo2,
     ChevronDown,
     User,
-    Clock
+    Clock,
+    BookOpen,
+    ScrollText
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/cn";
@@ -73,6 +75,8 @@ export const NAV_SECTIONS = (t: any, role: string): NavSection[] => [
             { label: t("Dashboard.expenses"), href: "/dashboard/finance/expenses", icon: Receipt, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.accounting"), href: "/dashboard/finance/accounting", icon: Calculator, roles: ["OWNER"] },
             { label: t("Dashboard.treasury"), href: "/dashboard/finance/accounting/treasury", icon: Wallet, roles: ["OWNER", "MANAGER"] },
+            { label: t("Dashboard.chart_of_accounts"), href: "/dashboard/finance/accounting/chart-of-accounts", icon: BookOpen, roles: ["OWNER", "MANAGER"] },
+            { label: t("Dashboard.journal"), href: "/dashboard/finance/accounting/journal", icon: ScrollText, roles: ["OWNER", "MANAGER"] },
         ]
     },
     {
