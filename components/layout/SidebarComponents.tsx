@@ -24,7 +24,9 @@ import {
     User,
     Clock,
     BookOpen,
-    ScrollText
+    ScrollText,
+    FileBarChart,
+    Scale
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/cn";
@@ -77,6 +79,8 @@ export const NAV_SECTIONS = (t: any, role: string): NavSection[] => [
             { label: t("Dashboard.treasury"), href: "/dashboard/finance/accounting/treasury", icon: Wallet, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.chart_of_accounts"), href: "/dashboard/finance/accounting/chart-of-accounts", icon: BookOpen, roles: ["OWNER", "MANAGER"] },
             { label: t("Dashboard.journal"), href: "/dashboard/finance/accounting/journal", icon: ScrollText, roles: ["OWNER", "MANAGER"] },
+            { label: t("Accounting.ledger"), href: "/dashboard/finance/accounting/ledger", icon: FileBarChart, roles: ["OWNER", "MANAGER"] },
+            { label: t("Accounting.balance_sheet"), href: "/dashboard/finance/accounting/balance-sheet", icon: Scale, roles: ["OWNER", "MANAGER"] },
         ]
     },
     {
