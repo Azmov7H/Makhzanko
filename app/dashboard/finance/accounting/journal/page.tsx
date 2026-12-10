@@ -144,7 +144,7 @@ export default function JournalPage() {
                         key={entry.id}
                         className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2.5rem] overflow-hidden"
                     >
-                        <CardHeader className="bg-primary/5 border-b border-primary/5 p-6">
+                        <CardHeader className="border-b border-primary/5 p-6">
                             <CardTitle className="flex flex-wrap items-center gap-3 text-xl font-black">
                                 <span className="p-2 bg-primary/10 rounded-xl">
                                     <History className="h-5 w-5 text-primary" />

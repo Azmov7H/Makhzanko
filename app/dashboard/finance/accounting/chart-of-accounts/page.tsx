@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
     Table,
     TableBody,
@@ -12,7 +12,7 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
-import { BookOpen, Calculator, Landmark, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { Calculator, Landmark, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/context";
 import { api } from "@/lib/api/v1";
@@ -71,7 +71,9 @@ const TEXT = {
 function naturalBalance(account: Account) {
     const value = Number(account.balance);
     const creditNormal = account.kind === "liability" || account.kind === "equity" || account.kind === "revenue";
-    return creditNormal ? -value : value;
+    const shown = creditNormal ? -value : value;
+    // -0 would print as "EGP -0" on an account that simply has no balance yet.
+    return shown === 0 ? 0 : shown;
 }
 
 function KindIcon({ kind }: { kind: Account["kind"] }) {
@@ -132,16 +134,9 @@ export default function ChartOfAccountsPage() {
                 <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
             </div>
 
-            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden">
-                <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
-                    <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                        <div className="p-3 bg-primary/10 rounded-2xl">
-                            <BookOpen className="h-7 w-7 text-primary" />
-                        </div>
-                        {text.title}
-                    </CardTitle>
-                    <CardDescription className="text-base font-medium mt-1">{text.note}</CardDescription>
-                </CardHeader>
+            <p className="text-sm font-bold text-muted-foreground">{text.note}</p>
+
+            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
                 <CardContent className="p-0">
                     {accounts.length === 0 ? (
                         <div className="p-16 text-center font-bold text-muted-foreground">{text.empty}</div>

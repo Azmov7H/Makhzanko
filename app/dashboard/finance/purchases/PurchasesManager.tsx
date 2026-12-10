@@ -53,6 +53,7 @@ const TEXT = {
         empty: "No purchases yet.",
         loading: "Loading purchases...",
         retry: "Try again",
+        refresh: "Refresh",
         chooseSupplier: "Choose a supplier",
         chooseWarehouse: "Choose a warehouse",
         chooseProduct: "Choose a product",
@@ -82,6 +83,7 @@ const TEXT = {
         empty: "لا توجد مشتريات بعد.",
         loading: "جارٍ تحميل المشتريات...",
         retry: "حاول مرة أخرى",
+        refresh: "تحديث",
         chooseSupplier: "اختر مورداً",
         chooseWarehouse: "اختر مخزناً",
         chooseProduct: "اختر منتجاً",
@@ -194,7 +196,7 @@ export function PurchasesManager() {
                     <div className="flex items-center gap-2">
                         <Button variant="outline" size="sm" onClick={() => void load()} className="gap-2">
                             <RefreshCw className="h-4 w-4" />
-                            {text.retry}
+                            {text.refresh}
                         </Button>
                         <Button size="sm" onClick={() => setFormOpen((value) => !value)} className="gap-2">
                             <Plus className="h-4 w-4" />
