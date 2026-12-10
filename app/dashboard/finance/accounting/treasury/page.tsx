@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Wallet, Landmark, Zap, History } from "lucide-react";
-import { formatCurrency, cn } from "@/lib/utils";
-import { TreasuryActions } from "./TreasuryActions";
-import { downloadCSV } from "@/lib/utils/export";
-import { Download } from "lucide-react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import {
     Table,
     TableBody,
@@ -18,199 +13,249 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import { Download, History, Landmark, Wallet } from "lucide-react";
+import { formatCurrency, cn } from "@/lib/utils";
+import { downloadCSV } from "@/lib/utils/export";
 import { useI18n } from "@/lib/i18n/context";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TreasuryActions } from "./TreasuryActions";
 
-interface LedgerTransaction {
+type Movement = {
     id: string;
-    type: "DEBIT" | "CREDIT";
-    amount: number;
-    journalEntry: {
-        date: string;
-        description: string;
-        reference?: string | null;
-    };
-}
+    direction: string;
+    amount: string;
+    description: string;
+    movedAt: string;
+    createdAt: string;
+};
+
+type Treasury = { balance: string; movements: Movement[] };
+
+const TEXT = {
+    en: {
+        title: "Treasury",
+        subtitle: "The cash you hold, and every movement in and out of it.",
+        balance: "Current balance",
+        cashInHand: "Cash in hand",
+        movements: "Movements",
+        movementsDesc: "Every deposit and withdrawal, newest first.",
+        lastMovement: "Last movement",
+        none: "None yet",
+        date: "Date",
+        description: "Description",
+        type: "Type",
+        amount: "Amount",
+        inflow: "In",
+        outflow: "Out",
+        empty: "No movements yet.",
+        error: "Could not load the treasury",
+        retry: "Try again",
+        export: "Export CSV",
+        noDescription: "No description",
+    },
+    ar: {
+        title: "الخزينة",
+        subtitle: "النقد الذي بحوزتك، وكل حركة داخلة أو خارجة منه.",
+        balance: "الرصيد الحالي",
+        cashInHand: "نقد في الصندوق",
+        movements: "الحركات",
+        movementsDesc: "كل إيداع وسحب، الأحدث أولًا.",
+        lastMovement: "آخر حركة",
+        none: "لا يوجد بعد",
+        date: "التاريخ",
+        description: "البيان",
+        type: "النوع",
+        amount: "المبلغ",
+        inflow: "إيداع",
+        outflow: "سحب",
+        empty: "لا توجد حركات بعد.",
+        error: "تعذّر تحميل الخزينة",
+        retry: "حاول مرة أخرى",
+        export: "تصدير CSV",
+        noDescription: "بدون بيان",
+    },
+};
 
 export default function TreasuryPage() {
-    const { t, locale } = useI18n();
-    const [data, setData] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
+    const [data, setData] = useState<Treasury | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
-    const fetchTreasury = useCallback(async () => {
+    const load = useCallback(async () => {
+        setError(null);
         try {
-            const token = getAuthToken();
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/accounting/treasury`, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            if (res.ok) {
-                const treasuryData = await res.json();
-                setData(treasuryData);
-            }
-        } catch (error) {
-            console.error("Failed to fetch treasury data:", error);
-        } finally {
-            setLoading(false);
+            const treasury = await api<Treasury>("/treasury");
+            setData(treasury);
+        } catch (e) {
+            setError(e instanceof Error ? e.message : "Request failed");
+            setData({ balance: "0", movements: [] });
         }
     }, []);
 
     useEffect(() => {
-        fetchTreasury();
-    }, [fetchTreasury]);
+        load();
+    }, [load]);
 
-    if (loading) return <TreasurySkeleton />;
+    if (!data) return <TreasurySkeleton />;
 
-    if (!data) {
-        return <div className="p-20 text-center text-destructive font-black italic">{t("Dashboard.error_loading") || "Error loading treasury data"}</div>;
-    }
-
-    const { account, transactions } = data;
-
-    // Calculate balance
-    const balance = transactions.reduce((acc: number, curr: any) => {
-        return curr.type === "DEBIT" ? acc + Number(curr.amount) : acc - Number(curr.amount);
-    }, 0);
+    const movements = data.movements;
+    const lastMovement = movements[0]?.movedAt ?? text.none;
+    const csvRows = movements.map((m) => ({
+        date: m.movedAt,
+        description: m.description,
+        direction: m.direction,
+        amount: m.amount,
+    }));
 
     return (
         <div className="space-y-10 animate-in fade-in duration-700 text-start pb-20 max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
                 <div className="relative">
                     <div className="absolute -left-6 top-1/2 -translate-y-1/2 w-1.5 h-16 bg-primary/20 rounded-full blur-sm" />
-                    <h1 className="text-5xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic">
-                        {t("Dashboard.treasury")}
-                    </h1>
-                    <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{t("Dashboard.treasury_desc")}</p>
+                    <h1 className="text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
+                    <p className="text-muted-foreground mt-3 text-lg font-medium max-w-2xl">{text.subtitle}</p>
                 </div>
-                <Button 
-                    variant="outline" 
-                    onClick={() => downloadCSV(transactions, "Makhzanko_Treasury_Export")}
-                    className="h-14 px-8 rounded-2xl border-primary/10 hover:bg-primary/5 font-black uppercase text-xs tracking-widest gap-3 group"
+                <Button
+                    variant="outline"
+                    onClick={() => downloadCSV(csvRows, "Makhzanko_Treasury_Export")}
+                    disabled={movements.length === 0}
+                    className="h-14 px-8 rounded-2xl border-primary/10 hover:bg-primary/5 font-black text-xs gap-3 group"
                 >
                     <Download className="h-5 w-5 opacity-40 group-hover:opacity-100 transition-opacity" />
-                    {t("Common.export") || "Export CSV"}
+                    {text.export}
                 </Button>
             </div>
 
             <Separator className="bg-primary/5 h-px" />
 
+            {error && (
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-6">
+                        <span className="font-bold text-destructive">
+                            {text.error}: {error}
+                        </span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
+                    </CardContent>
+                </Card>
+            )}
+
             <div className="grid gap-8 md:grid-cols-3">
-                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden relative group hover:scale-[1.02] transition-all duration-500">
-                    <div className="absolute -right-8 -top-8 bg-primary/10 w-40 h-40 rounded-full blur-3xl group-hover:bg-primary/20 transition-colors" />
+                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden relative group">
+                    <div className="absolute -right-8 -top-8 bg-primary/10 w-40 h-40 rounded-full blur-3xl" />
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-widest opacity-70 group-hover:opacity-100 transition-opacity">{t("Dashboard.current_balance")}</CardTitle>
+                        <CardTitle className="text-xs font-black text-muted-foreground tracking-widest">
+                            {text.balance}
+                        </CardTitle>
                     </CardHeader>
                     <CardContent className="relative z-10">
-                        <div className="text-5xl font-black text-primary tracking-tighter">{formatCurrency(balance)}</div>
+                        <div className="text-5xl font-black text-primary tracking-tighter">
+                            {formatCurrency(Number(data.balance))}
+                        </div>
                         <p className="text-sm font-bold text-muted-foreground mt-2 flex items-center gap-2">
                             <Landmark className="h-4 w-4 opacity-50" />
-                            {t("Dashboard.cash_in_hand")}
+                            {text.cashInHand}
                         </p>
                     </CardContent>
                 </Card>
 
-                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden group hover:scale-[1.02] transition-all duration-500">
+                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
                     <CardHeader className="bg-primary/5 border-b border-primary/5 pb-4">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                            <Zap className="h-3 w-3 text-primary" />
-                            {t("Dashboard.account_info")}
+                        <CardTitle className="text-xs font-black text-muted-foreground tracking-widest">
+                            {text.movements}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4 pt-6">
-                        <div className="flex justify-between items-center group/item">
-                            <span className="text-sm font-bold text-muted-foreground">{t("Common.name")}:</span>
-                            <span className="text-base font-black group-hover/item:text-primary transition-colors">{account.name}</span>
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm font-bold text-muted-foreground">{text.movements}</span>
+                            <span className="text-base font-black">{movements.length}</span>
                         </div>
-                        <div className="flex justify-between items-center group/item">
-                            <span className="text-sm font-bold text-muted-foreground">{t("Common.code")}:</span>
-                            <span className="font-black text-xs bg-muted/50 px-2 py-1 rounded-lg tracking-widest">{account.code}</span>
-                        </div>
-                        <div className="flex justify-between items-center group/item">
-                            <span className="text-sm font-bold text-muted-foreground">{t("Common.status")}:</span>
-                            <Badge className="bg-emerald-500/10 text-emerald-500 border-none font-black text-[10px] tracking-widest uppercase rounded-full shadow-sm">{t("Common.active")}</Badge>
+                        <div className="flex justify-between items-center">
+                            <span className="text-sm font-bold text-muted-foreground">{text.lastMovement}</span>
+                            <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] rounded-full">
+                                {lastMovement}
+                            </Badge>
                         </div>
                     </CardContent>
                 </Card>
 
-                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] p-4 flex items-center justify-center group hover:bg-card/50 transition-colors">
-                    <TreasuryActions onSuccess={fetchTreasury} />
+                <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[2.5rem] p-4 flex items-center justify-center">
+                    <TreasuryActions onSuccess={load} />
                 </Card>
             </div>
 
-            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden group">
-                <CardHeader className="bg-primary/5 border-b border-primary/5 p-8 flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
-                            <div className="p-3 bg-primary/10 rounded-2xl shadow-xl shadow-primary/5 group-hover:scale-110 transition-transform duration-500">
-                                <History className="h-7 w-7 text-primary" />
-                            </div>
-                            {t("Dashboard.recent_transactions")}
-                        </CardTitle>
-                        <CardDescription className="text-base font-medium mt-1">{t("Dashboard.history_desc")}</CardDescription>
-                    </div>
+            <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[3rem] overflow-hidden">
+                <CardHeader className="bg-primary/5 border-b border-primary/5 p-8">
+                    <CardTitle className="flex items-center gap-4 text-2xl font-black italic">
+                        <div className="p-3 bg-primary/10 rounded-2xl">
+                            <History className="h-7 w-7 text-primary" />
+                        </div>
+                        {text.movements}
+                    </CardTitle>
+                    <CardDescription className="text-base font-medium mt-1">{text.movementsDesc}</CardDescription>
                 </CardHeader>
                 <CardContent className="p-0">
                     <Table>
                         <TableHeader className="bg-muted/30">
                             <TableRow className="hover:bg-transparent border-primary/5 h-16">
-                                <TableHead className="px-8 text-xs font-black uppercase tracking-widest w-[140px]">{t("Common.date")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest">{t("Common.description")}</TableHead>
-                                <TableHead className="text-xs font-black uppercase tracking-widest w-[140px]">{t("Common.type")}</TableHead>
-                                <TableHead className="text-end px-8 text-xs font-black uppercase tracking-widest w-[180px]">{t("Common.amount")}</TableHead>
+                                <TableHead className="px-8 text-xs font-black w-[150px]">{text.date}</TableHead>
+                                <TableHead className="text-xs font-black">{text.description}</TableHead>
+                                <TableHead className="text-xs font-black w-[140px]">{text.type}</TableHead>
+                                <TableHead className="text-end px-8 text-xs font-black w-[180px]">{text.amount}</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {transactions.length === 0 ? (
+                            {movements.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={4} className="h-64 text-center">
-                                        <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground opacity-30 animate-pulse">
+                                        <div className="flex flex-col items-center justify-center gap-4 text-muted-foreground/40">
                                             <Wallet className="h-20 w-20" />
-                                            <p className="text-xl font-black italic">{t("Dashboard.no_transactions")}</p>
+                                            <p className="text-xl font-black italic">{text.empty}</p>
                                         </div>
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                transactions.map((tx: any) => (
-                                    <TableRow key={tx.id} className="border-primary/5 hover:bg-primary/[0.04] transition-all duration-500 group/row h-36">
-                                        <TableCell className="px-10">
-                                            <div className="flex flex-col gap-1.5 pt-2">
-                                                <span className="font-black text-xs uppercase tracking-widest text-muted-foreground/30">{t("Common.date")}</span>
-                                                <span className="font-bold text-sm tracking-tight opacity-70">
-                                                    {new Date(tx.journalEntry.date).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-US')}
+                                movements.map((m) => {
+                                    const isIn = m.direction === "in";
+                                    return (
+                                        <TableRow key={m.id} className="border-primary/5 hover:bg-primary/[0.04] h-24">
+                                            <TableCell className="px-10 font-bold text-sm">
+                                                {new Date(m.movedAt).toLocaleDateString(
+                                                    locale === "ar" ? "ar-EG" : "en-US"
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="max-w-[320px]">
+                                                <span className="font-black text-lg">
+                                                    {m.description || text.noDescription}
                                                 </span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="max-w-[300px]">
-                                            <div className="flex flex-col gap-2">
-                                                <span className="font-black text-xl group-hover/row:text-primary transition-colors leading-none truncate">{tx.journalEntry.description}</span>
-                                                <div className="flex items-center gap-3">
-                                                    <Badge variant="outline" className="text-[9px] font-black bg-muted/30 border-none px-2 py-0.5 rounded-lg opacity-40 group-hover/row:opacity-100 transition-opacity uppercase tracking-tighter">REF: {tx.journalEntry.reference || "N/A"}</Badge>
-                                                    <span className="text-[10px] font-bold text-muted-foreground/20 italic">Manual Entry</span>
-                                                </div>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-3">
-                                                <div className={cn(
-                                                    "w-1.5 h-12 rounded-full blur-[2px]",
-                                                    tx.type === "DEBIT" ? "bg-emerald-500/40" : "bg-destructive/40"
-                                                )} />
-                                                <Badge variant="outline" className={cn(
-                                                    "font-black text-[10px] tracking-[0.2em] uppercase rounded-xl border-none shadow-sm px-4 py-2",
-                                                    tx.type === "DEBIT" ? "bg-emerald-500/10 text-emerald-500" : "bg-destructive/10 text-destructive"
-                                                )}>
-                                                    {tx.type === "DEBIT" ? t("Dashboard.inflow") : t("Dashboard.outflow")}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    className={cn(
+                                                        "font-black text-[10px] rounded-xl border-none px-4 py-2",
+                                                        isIn
+                                                            ? "bg-emerald-500/10 text-emerald-500"
+                                                            : "bg-destructive/10 text-destructive"
+                                                    )}
+                                                >
+                                                    {isIn ? text.inflow : text.outflow}
                                                 </Badge>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className={cn("text-end px-10 font-black text-3xl tracking-tighter", tx.type === "DEBIT" ? "text-emerald-500" : "text-destructive/80")}>
-                                            <div className="flex flex-col items-end gap-1 group-hover/row:scale-105 transition-transform duration-500 origin-right">
-                                                <span className="drop-shadow-sm">{tx.type === "DEBIT" ? "+" : "-"}{formatCurrency(Number(tx.amount))}</span>
-                                                <div className={cn("w-16 h-1 rounded-full animate-pulse", tx.type === "DEBIT" ? "bg-emerald-500/20" : "bg-destructive/20")} />
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                            </TableCell>
+                                            <TableCell
+                                                className={cn(
+                                                    "text-end px-10 font-black text-2xl tracking-tighter",
+                                                    isIn ? "text-emerald-500" : "text-destructive/80"
+                                                )}
+                                            >
+                                                {isIn ? "+" : "-"}
+                                                {formatCurrency(Number(m.amount))}
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
                             )}
                         </TableBody>
                     </Table>
@@ -229,7 +274,7 @@ function TreasurySkeleton() {
                 <Skeleton className="h-40 rounded-[2.5rem]" />
                 <Skeleton className="h-40 rounded-[2.5rem]" />
             </div>
-            <Skeleton className="h-96 w-full rounded-[3rem]" />
+            <Skeleton className="h-72 w-full rounded-[3rem]" />
         </div>
     );
 }
