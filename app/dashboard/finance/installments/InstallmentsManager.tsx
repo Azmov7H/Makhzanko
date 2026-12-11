@@ -13,7 +13,7 @@ type Installment = {
     id: string;
     amount: string;
     dueDate: string;
-    status: "unpaid" | "paid";
+    status: "unpaid" | "paid" | "cancelled";
     customerId: string | null;
     supplierId: string | null;
     notes: string | null;
@@ -57,6 +57,8 @@ const TEXT = {
         error: "Could not load installments",
         saveError: "Could not save the installment",
         settleError: "Could not settle the installment",
+        cancelled: "Cancelled",
+        cancelError: "Could not cancel the installment",
         noParties: "Add a customer or a supplier first.",
     },
     ar: {
@@ -90,6 +92,8 @@ const TEXT = {
         error: "تعذّر تحميل الأقساط",
         saveError: "تعذّر حفظ القسط",
         settleError: "تعذّر تسجيل السداد",
+        cancelled: "ملغى",
+        cancelError: "تعذّر إلغاء القسط",
         noParties: "أضف عميلاً أو مورداً أولاً.",
     },
 };
@@ -197,6 +201,16 @@ export function InstallmentsManager() {
             setFormError(cause instanceof ApiError ? cause.message : text.saveError);
         } finally {
             setSaving(false);
+        }
+    }
+
+    async function cancel(row: Installment) {
+        setError(null);
+        try {
+            const cancelled = await api<Installment>(`/installments/${row.id}/cancel`, { method: "POST" });
+            setInstallments((current) => current.map((item) => (item.id === row.id ? cancelled : item)));
+        } catch (cause) {
+            setError(cause instanceof ApiError ? cause.message : text.cancelError);
         }
     }
 
@@ -384,6 +398,10 @@ export function InstallmentsManager() {
                                                 <Check className="h-4 w-4" />
                                                 {text.settled}
                                             </span>
+                                        ) : row.status === "cancelled" ? (
+                                            <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">
+                                                {text.cancelled}
+                                            </span>
                                         ) : (
                                             <Button
                                                 size="sm"
@@ -392,6 +410,16 @@ export function InstallmentsManager() {
                                                 onClick={() => void settle(row)}
                                             >
                                                 {text.settle}
+                                            </Button>
+                                        )}
+                                        {row.status !== "cancelled" && (
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                className="text-destructive"
+                                                onClick={() => void cancel(row)}
+                                            >
+                                                {text.cancel}
                                             </Button>
                                         )}
                                     </div>
@@ -407,4 +435,4 @@ export function InstallmentsManager() {
             </Card>
         </div>
     );
-                                      }
+}

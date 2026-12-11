@@ -20,6 +20,8 @@ type Sale = {
     total: string;
     note: string | null;
     createdAt: string;
+    voidedAt: string | null;
+    voidedReason: string | null;
 };
 type SaleItem = {
     id: string;
@@ -57,6 +59,13 @@ const TEXT = {
         retry: "Try again",
         needSetup: "Add a warehouse and a product first, then you can sell.",
         count: (n: number) => `${n} sale${n === 1 ? "" : "s"}`,
+        void: "Cancel this sale",
+        voidHint: "The sale stays in the record and its reversal is posted. Stock comes back.",
+        voidReason: "Reason (optional)",
+        voidConfirm: "Cancel the sale",
+        voidBack: "Keep it",
+        voided: "Cancelled",
+        voiding: "Cancelling...",
     },
     ar: {
         title: "المبيعات",
@@ -83,6 +92,13 @@ const TEXT = {
         retry: "حاول مرة أخرى",
         needSetup: "أضف مخزناً ومنتجاً أولاً لتتمكن من البيع.",
         count: (n: number) => `${n} عملية`,
+        void: "إلغاء العملية",
+        voidHint: "العملية تفضل في السجل ويُسجَّل قيد عكسي لها، والبضاعة ترجع للمخزن.",
+        voidReason: "سبب الإلغاء (اختياري)",
+        voidConfirm: "إلغاء العملية",
+        voidBack: "سيبها زي ما هي",
+        voided: "ملغاة",
+        voiding: "جارٍ الإلغاء...",
     },
 };
 
@@ -111,6 +127,9 @@ export function SalesManager() {
     const [saving, setSaving] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
     const [openSale, setOpenSale] = useState<SaleDetail | null>(null);
+    const [voidingId, setVoidingId] = useState<string | null>(null);
+    const [voidReason, setVoidReason] = useState("");
+    const [busyVoid, setBusyVoid] = useState(false);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -205,6 +224,24 @@ export function SalesManager() {
             setFormError(cause instanceof ApiError ? cause.message : "Could not record the sale");
         } finally {
             setSaving(false);
+        }
+    }
+
+    async function voidSale(sale: Sale) {
+        setBusyVoid(true);
+        setError(null);
+        try {
+            const cancelled = await api<Sale>(`/sales/${sale.id}/void`, {
+                method: "POST",
+                body: JSON.stringify({ reason: voidReason.trim() || undefined }),
+            });
+            setSales((current) => current.map((row) => (row.id === sale.id ? { ...row, ...cancelled } : row)));
+            setVoidingId(null);
+            setVoidReason("");
+        } catch (cause) {
+            setError(cause instanceof ApiError ? cause.message : text.void);
+        } finally {
+            setBusyVoid(false);
         }
     }
 
@@ -426,13 +463,66 @@ export function SalesManager() {
                                                     : ""}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-4">
-                                            <span className="font-semibold tabular-nums">{sale.total}</span>
+                                        <div className="flex items-center gap-3">
+                                            {sale.voidedAt && (
+                                                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-bold text-destructive">
+                                                    {text.voided}
+                                                </span>
+                                            )}
+                                            <span
+                                                className={
+                                                    "font-semibold tabular-nums " +
+                                                    (sale.voidedAt ? "line-through text-muted-foreground" : "")
+                                                }
+                                            >
+                                                {sale.total}
+                                            </span>
                                             <Button variant="ghost" size="sm" onClick={() => void toggleSale(sale)}>
                                                 {openSale?.id === sale.id ? text.hide : text.view}
                                             </Button>
+                                            {!sale.voidedAt && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-destructive"
+                                                    onClick={() => {
+                                                        setVoidingId(voidingId === sale.id ? null : sale.id);
+                                                        setVoidReason("");
+                                                    }}
+                                                >
+                                                    {text.void}
+                                                </Button>
+                                            )}
                                         </div>
                                     </div>
+                                    {voidingId === sale.id && !sale.voidedAt && (
+                                        <div className="mt-3 rounded-lg border border-destructive/20 bg-destructive/5 p-3 space-y-2">
+                                            <p className="text-xs text-muted-foreground">{text.voidHint}</p>
+                                            <Input
+                                                value={voidReason}
+                                                onChange={(event) => setVoidReason(event.target.value)}
+                                                placeholder={text.voidReason}
+                                            />
+                                            <div className="flex gap-2">
+                                                <Button
+                                                    size="sm"
+                                                    variant="destructive"
+                                                    disabled={busyVoid}
+                                                    onClick={() => void voidSale(sale)}
+                                                >
+                                                    {busyVoid ? text.voiding : text.voidConfirm}
+                                                </Button>
+                                                <Button size="sm" variant="ghost" onClick={() => setVoidingId(null)}>
+                                                    {text.voidBack}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {sale.voidedAt && sale.voidedReason && (
+                                        <p className="mt-2 text-xs text-muted-foreground">
+                                            {text.voidReason}: {sale.voidedReason}
+                                        </p>
+                                    )}
                                     {openSale?.id === sale.id && (
                                         <div className="mt-3 rounded-lg bg-muted/50 p-3 text-sm">
                                             {openSale.items.length === 0 ? (
@@ -464,4 +554,4 @@ export function SalesManager() {
             </Card>
         </div>
     );
-                  }
+}
