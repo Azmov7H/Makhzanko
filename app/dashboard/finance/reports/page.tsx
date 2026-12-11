@@ -1,215 +1,303 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import ReportsChartsClient from "./ReportsChartsClient";
-import { TrendingUp, Package, BarChart3, Award } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import { api } from "@/lib/api/v1";
 import { useI18n } from "@/lib/i18n/context";
-import { getAuthToken } from "@/lib/auth/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
+import ReportsChartsClient from "./ReportsChartsClient";
 
-interface SaleReportItem {
-    id: string;
-    total: number | string;
-    date: string;
+type TopProduct = { name: string; sku: string; quantity: string; revenue: string };
+type DayPoint = { date: string; revenue: string; expenses: string };
+
+type Summary = {
+    from: string;
+    to: string;
+    revenue: string;
+    expenses: string;
+    purchases: string;
+    profit: string;
+    sales: number;
+    voided: number;
+    cash: string;
+    receivables: string;
+    payables: string;
+    topProducts: TopProduct[];
+    daily: DayPoint[];
+};
+
+type Period = "month" | "last30" | "year";
+
+const TEXT = {
+    ar: {
+        title: "التقارير",
+        subtitle: "ما باعه المتجر وما صرفه في فترة، من نفس القيود التي تراها في المحاسبة.",
+        retry: "حاول مرة أخرى",
+        error: "تعذّر تحميل التقرير",
+        month: "هذا الشهر",
+        last30: "آخر ٣٠ يوم",
+        year: "هذا العام",
+        revenue: "الإيرادات",
+        expenses: "المصروفات",
+        profit: "ربح الفترة",
+        purchases: "المشتريات",
+        cash: "النقدية الآن",
+        receivables: "عند العملاء",
+        payables: "للموردين",
+        sales: "عمليات البيع",
+        voided: "منها ملغاة",
+        from: "من",
+        to: "إلى",
+        top: "أكثر المنتجات بيعاً",
+        top_empty: "لا مبيعات في هذه الفترة.",
+        product: "المنتج",
+        quantity: "الكمية",
+        value: "قيمة البيع",
+        daily: "يوم بيوم",
+        chart: "الإيرادات اليومية",
+        empty: "لا حركة في هذه الفترة.",
+        note: "المبيعات الملغاة لا تُحسب هنا، لكن قيودها العكسية تبقى في اليومية، فالأرقام تظل متسقة.",
+    },
+    en: {
+        title: "Reports",
+        subtitle: "What the shop sold and spent over a period, from the same entries you see in accounting.",
+        retry: "Try again",
+        error: "Could not load the report",
+        month: "This month",
+        last30: "Last 30 days",
+        year: "This year",
+        revenue: "Revenue",
+        expenses: "Expenses",
+        profit: "Profit",
+        purchases: "Purchases",
+        cash: "Cash now",
+        receivables: "Owed by customers",
+        payables: "Owed to suppliers",
+        sales: "Sales",
+        voided: "cancelled",
+        from: "From",
+        to: "to",
+        top: "Best-selling products",
+        top_empty: "No sales in this period.",
+        product: "Product",
+        quantity: "Quantity",
+        value: "Sold for",
+        daily: "Day by day",
+        chart: "Revenue by day",
+        empty: "Nothing moved in this period.",
+        note: "Cancelled sales are left out here, but their reversals stay in the journal, so the figures still add up.",
+    },
+};
+
+function isoDate(date: Date) {
+    return date.toISOString().slice(0, 10);
 }
 
-interface InventoryValuation {
-    totalValue: number;
-    totalItems: number;
+function rangeFor(period: Period): { from: string; to: string } {
+    const today = new Date();
+    if (period === "year") {
+        return { from: `${today.getFullYear()}-01-01`, to: isoDate(today) };
+    }
+    if (period === "last30") {
+        const start = new Date(today);
+        start.setDate(start.getDate() - 29);
+        return { from: isoDate(start), to: isoDate(today) };
+    }
+    return { from: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-01`, to: isoDate(today) };
 }
 
-interface BestSeller {
-    name: string;
-    quantity: number;
-}
-
-interface ChartData {
-    revenueData: { name: string; value: number }[];
-    userGrowthData: { name: string; users: number }[];
+/** Money keeps its piasters on a report too. */
+function money(value: string | number) {
+    const shown = Number(value);
+    return new Intl.NumberFormat("en-EG", {
+        style: "currency",
+        currency: "EGP",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(shown === 0 ? 0 : shown);
 }
 
 export default function ReportsPage() {
-    const { t } = useI18n();
-    const [data, setData] = useState<{
-        valuation: InventoryValuation;
-        bestSellers: BestSeller[];
-        sales: SaleReportItem[];
-        chartData: ChartData;
-    } | null>(null);
-    const [loading, setLoading] = useState(true);
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
+    const [period, setPeriod] = useState<Period>("month");
+    const [summary, setSummary] = useState<Summary | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = useCallback(async () => {
+        setError(null);
+        const { from, to } = rangeFor(period);
+        try {
+            setSummary(await api<Summary>(`/reports/summary?from=${from}&to=${to}`));
+        } catch (e) {
+            setError(e instanceof Error ? e.message : text.error);
+        }
+    }, [period, text.error]);
 
     useEffect(() => {
-        const fetchReports = async () => {
-            try {
-                const token = getAuthToken();
-                const [valuationRes, bestSellersRes, salesRes, chartRes] = await Promise.all([
-                    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/inventory/valuation`, { headers: { Authorization: `Bearer ${token}` } }),
-                    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/inventory/best-sellers`, { headers: { Authorization: `Bearer ${token}` } }),
-                    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/sales/reports?period=30days`, { headers: { Authorization: `Bearer ${token}` } }),
-                    fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/reports/dashboard-charts`, { headers: { Authorization: `Bearer ${token}` } })
-                ]);
+        load();
+    }, [load]);
 
-                if (valuationRes.ok && bestSellersRes.ok && salesRes.ok && chartRes.ok) {
-                    const [valuation, bestSellers, sales, chartData] = await Promise.all([
-                        valuationRes.json(),
-                        bestSellersRes.json(),
-                        salesRes.json(),
-                        chartRes.json()
-                    ]);
-                    setData({ valuation, bestSellers, sales, chartData });
-                }
-            } catch (error) {
-                console.error("Failed to fetch reports:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchReports();
-    }, []);
-
-    if (loading) return <ReportsSkeleton />;
-
-    if (!data) return <div className="p-20 text-center font-black italic text-destructive">{t("Common.no_data")}</div>;
-
-    const { valuation, bestSellers, sales, chartData } = data;
-    const totalRevenue = sales?.reduce((sum, s) => sum + Number(s.total), 0) || 0;
-
-    return (
-        <div className="space-y-8 animate-in fade-in duration-700 text-start pb-10">
-            <div className="relative">
-                <div className="absolute -left-4 top-1/2 -translate-y-1/2 w-1 h-12 bg-primary rounded-full" />
-                <h1 className="text-4xl font-black tracking-tight bg-gradient-to-r from-primary via-primary/80 to-accent bg-clip-text text-transparent italic" style={{ fontFamily: "var(--font-amiri), serif" }}>
-                    {t("Reports.title")}
-                </h1>
-                <p className="text-muted-foreground mt-2 text-lg font-medium">{t("Reports.description")}</p>
-            </div>
-
-            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                <Card className="relative overflow-hidden border-none shadow-2xl shadow-primary/5 bg-card/50 backdrop-blur-xl rounded-[2rem] group transition-all hover:shadow-primary/10">
-                    <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform duration-700">
-                        <TrendingUp className="h-20 w-20 text-primary" />
-                    </div>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-[0.2em]">
-                            {t("Reports.sales_30d")}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-primary tracking-tighter">
-                            {totalRevenue.toLocaleString()} <span className="text-base font-bold opacity-70 ml-1">{t("Common.currency")}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-3 font-bold flex items-center gap-2">
-                            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                            {t("Reports.sales_count", { count: sales?.length || 0 })}
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card className="relative overflow-hidden border-none shadow-2xl shadow-emerald-500/5 bg-card/50 backdrop-blur-xl rounded-[2rem] group transition-all hover:shadow-emerald-500/10">
-                    <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:scale-110 transition-transform duration-700">
-                        <Package className="h-20 w-20 text-emerald-600" />
-                    </div>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-xs font-black text-muted-foreground uppercase tracking-[0.2em]">
-                            {t("Reports.inventory_valuation")}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-4xl font-black text-emerald-600 tracking-tighter">
-                            {valuation?.totalValue.toLocaleString()} <span className="text-base font-bold opacity-70 ml-1">{t("Common.currency")}</span>
-                        </div>
-                        <p className="text-sm text-muted-foreground mt-3 font-bold flex items-center gap-2">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            {t("Reports.inventory_items", { count: valuation?.totalItems || 0 })}
-                        </p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <div className="grid gap-8 lg:grid-cols-7">
-                <Card className="lg:col-span-4 border-none shadow-3xl bg-card rounded-[2.5rem] overflow-hidden">
-                    <CardHeader className="p-8 pb-4">
-                        <div className="flex items-center gap-4">
-                            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                                <BarChart3 className="h-6 w-6 text-primary" />
-                            </div>
-                            <div>
-                                <CardTitle className="text-2xl font-black italic">{t("Reports.sales_trend")}</CardTitle>
-                                <CardDescription className="text-base font-medium">{t("Reports.sales_trend_desc")}</CardDescription>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-8 pt-0 h-[300px] md:h-[450px]">
-                        <ReportsChartsClient data={chartData.revenueData} />
-                    </CardContent>
-                </Card>
-
-                <Card className="lg:col-span-3 border-none shadow-3xl bg-card rounded-[2.5rem] overflow-hidden">
-                    <CardHeader className="p-8 pb-4">
-                        <div className="flex items-center gap-4">
-                            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center">
-                                <Award className="h-6 w-6 text-primary" />
-                            </div>
-                            <div>
-                                <CardTitle className="text-2xl font-black italic">{t("Reports.best_sellers")}</CardTitle>
-                                <CardDescription className="text-base font-medium">{t("Reports.best_sellers_desc")}</CardDescription>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="p-8 pt-0">
-                        <div className="space-y-4 mt-6">
-                            {bestSellers.map((item, i) => (
-                                <div
-                                    key={i}
-                                    className="flex items-center justify-between group p-4 rounded-2xl hover:bg-primary/5 transition-all duration-300 border border-primary/5 hover:border-primary/10 hover:-translate-x-1"
-                                >
-                                    <div className="flex items-center gap-4">
-                                        <div className="h-10 w-10 rounded-xl bg-muted/50 flex items-center justify-center font-black text-sm text-muted-foreground group-hover:bg-primary group-hover:text-white transition-all duration-500">
-                                            {i + 1}
-                                        </div>
-                                        <div>
-                                            <p className="text-base font-black group-hover:text-primary transition-colors">{item.name}</p>
-                                            <p className="text-[10px] text-muted-foreground font-black uppercase tracking-wider">{t("Reports.best_seller_rank", { rank: i + 1 }) || "Top selling product"}</p>
-                                        </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <div className="text-lg font-black text-primary tracking-tighter">
-                                            {item.quantity.toLocaleString()}
-                                        </div>
-                                        <div className="text-[10px] text-muted-foreground font-black uppercase tracking-[0.1em]">
-                                            {t("Reports.sold")}
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-
-                            {bestSellers.length === 0 && (
-                                <div className="flex flex-col items-center justify-center py-24 bg-muted/20 rounded-[2rem] border-2 border-dashed border-primary/10">
-                                    <Package className="h-12 w-12 text-muted-foreground/30 mb-4" />
-                                    <p className="text-muted-foreground font-bold">{t("Common.no_data")}</p>
-                                </div>
-                            )}
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
+    const chartData = useMemo(
+        () =>
+            (summary?.daily ?? []).map((point) => ({
+                name: point.date.slice(5),
+                value: Number(point.revenue),
+            })),
+        [summary]
     );
-}
 
-function ReportsSkeleton() {
+    const periods: { key: Period; label: string }[] = [
+        { key: "month", label: text.month },
+        { key: "last30", label: text.last30 },
+        { key: "year", label: text.year },
+    ];
+
     return (
-        <div className="space-y-8 py-12 px-4 max-w-7xl mx-auto animate-pulse">
-            <Skeleton className="h-10 w-1/3 rounded-xl" />
-            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                <Skeleton className="h-40 rounded-[2rem]" />
-                <Skeleton className="h-40 rounded-[2rem]" />
+        <div className="space-y-8 animate-in fade-in duration-700 text-start pb-20 max-w-6xl mx-auto">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-4xl md:text-5xl font-black tracking-tight text-foreground italic">{text.title}</h1>
+                    <p className="text-muted-foreground mt-2 text-lg font-medium max-w-2xl">{text.subtitle}</p>
+                </div>
+                <div className="flex gap-2">
+                    {periods.map((option) => (
+                        <Button
+                            key={option.key}
+                            size="sm"
+                            variant={period === option.key ? "default" : "outline"}
+                            className="rounded-xl font-bold text-xs"
+                            onClick={() => setPeriod(option.key)}
+                        >
+                            {option.label}
+                        </Button>
+                    ))}
+                </div>
             </div>
-            <div className="grid gap-8 lg:grid-cols-7">
-                <Skeleton className="lg:col-span-4 h-[500px] rounded-[2.5rem]" />
-                <Skeleton className="lg:col-span-3 h-[500px] rounded-[2.5rem]" />
-            </div>
+
+            {error ? (
+                <Card className="border-none shadow-xl bg-destructive/5 rounded-[2rem]">
+                    <CardContent className="flex flex-wrap items-center justify-between gap-4 p-8">
+                        <span className="font-bold text-destructive">{error}</span>
+                        <Button variant="outline" className="rounded-xl font-black text-xs" onClick={load}>
+                            {text.retry}
+                        </Button>
+                    </CardContent>
+                </Card>
+            ) : !summary ? (
+                <Skeleton className="h-96 w-full rounded-[2rem]" />
+            ) : (
+                <>
+                    <p className="text-sm font-bold text-muted-foreground">
+                        {text.from} {summary.from} {text.to} {summary.to}
+                    </p>
+
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {[
+                            { label: text.revenue, value: summary.revenue },
+                            { label: text.expenses, value: summary.expenses },
+                            { label: text.profit, value: summary.profit },
+                            { label: text.purchases, value: summary.purchases },
+                        ].map((item) => (
+                            <Card key={item.label} className="border-none shadow-xl bg-card/60 rounded-[1.5rem]">
+                                <CardContent className="p-6">
+                                    <div className="text-xs font-black text-muted-foreground uppercase tracking-widest">
+                                        {item.label}
+                                    </div>
+                                    <div className="text-2xl font-black tabular-nums mt-2">{money(item.value)}</div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-3">
+                        {[
+                            { label: text.cash, value: summary.cash },
+                            { label: text.receivables, value: summary.receivables },
+                            { label: text.payables, value: summary.payables },
+                        ].map((item) => (
+                            <Card key={item.label} className="border-none shadow-xl bg-primary/5 rounded-[1.5rem]">
+                                <CardContent className="p-6">
+                                    <div className="text-xs font-black text-muted-foreground uppercase tracking-widest">
+                                        {item.label}
+                                    </div>
+                                    <div className="text-xl font-black tabular-nums mt-2 text-primary">{money(item.value)}</div>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </div>
+
+                    <p className="text-sm font-bold text-muted-foreground">
+                        {summary.sales} {text.sales}
+                        {summary.voided > 0 ? ` · ${summary.voided} ${text.voided}` : ""}
+                    </p>
+
+                    {chartData.length > 0 && (
+                        <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                            <CardHeader className="border-b border-primary/5">
+                                <CardTitle className="text-lg font-black">{text.chart}</CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-6">
+                                <ReportsChartsClient data={chartData} />
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-2xl rounded-[2rem] overflow-hidden">
+                        <CardHeader className="border-b border-primary/5">
+                            <CardTitle className="text-lg font-black">{text.top}</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            {summary.topProducts.length === 0 ? (
+                                <div className="p-10 text-center font-bold text-muted-foreground">{text.top_empty}</div>
+                            ) : (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="border-primary/5">
+                                            <TableHead className="text-start px-8 font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                                {text.product}
+                                            </TableHead>
+                                            <TableHead className="text-end font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                                {text.quantity}
+                                            </TableHead>
+                                            <TableHead className="text-end px-8 font-black text-xs uppercase tracking-widest text-muted-foreground">
+                                                {text.value}
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {summary.topProducts.map((product) => (
+                                            <TableRow key={product.sku} className="border-primary/5">
+                                                <TableCell className="px-8 font-bold">
+                                                    {product.name}
+                                                    <span className="text-xs text-muted-foreground font-mono ms-2">{product.sku}</span>
+                                                </TableCell>
+                                                <TableCell className="text-end tabular-nums font-bold">
+                                                    {Number(product.quantity)}
+                                                </TableCell>
+                                                <TableCell className="text-end px-8 tabular-nums font-black">
+                                                    {money(product.revenue)}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <p className="text-sm font-bold text-muted-foreground">{text.note}</p>
+                </>
+            )}
         </div>
     );
 }
