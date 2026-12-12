@@ -49,6 +49,16 @@ interface InvoiceData {
     };
 }
 
+/** The document is read by the shop's customer, so its words are Arabic. */
+const STATUS_AR: Record<string, string> = {
+    voided: "ملغاة",
+    paid: "مدفوعة",
+    unpaid: "غير مدفوعة",
+    completed: "مدفوعة",
+    cancelled: "ملغاة",
+    refunded: "مرتجعة",
+};
+
 export function InvoiceDocument({ data }: { data: InvoiceData }) {
     const { t } = useI18n();
 
@@ -146,15 +156,15 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 relative z-10">
                             <div className="space-y-1">
                                 <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.2em] mb-1">{t("Invoices.net_revenue")}</p>
-                                <p className="text-2xl font-black">{data.financials.netRevenue.toLocaleString()} <span className="text-xs text-slate-500 font-medium">{data.currency}</span></p>
+                                <p className="text-2xl font-black">{data.financials.netRevenue.toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs text-slate-500 font-medium">{data.currency}</span></p>
                             </div>
                             <div className="space-y-1">
                                 <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.2em] mb-1">{t("Invoices.cogs")}</p>
-                                <p className="text-2xl font-black">{data.financials.totalCost.toLocaleString()} <span className="text-xs text-slate-500 font-medium">{data.currency}</span></p>
+                                <p className="text-2xl font-black">{data.financials.totalCost.toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs text-slate-500 font-medium">{data.currency}</span></p>
                             </div>
                             <div className="space-y-1">
                                 <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.2em] mb-1">{t("Invoices.net_profit")}</p>
-                                <p className="text-2xl font-black text-emerald-400">{data.financials.netProfit.toLocaleString()} <span className="text-xs text-emerald-600 font-medium">{data.currency}</span></p>
+                                <p className="text-2xl font-black text-emerald-400">{data.financials.netProfit.toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs text-emerald-600 font-medium">{data.currency}</span></p>
                             </div>
                             <div className="space-y-1">
                                 <p className="text-[10px] text-slate-500 uppercase font-black tracking-[0.2em] mb-1">{t("Invoices.profit_margin")}</p>
@@ -211,7 +221,7 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                         </div>
                         <div className="flex justify-end">
                             <Badge variant={data.status === "COMPLETED" ? "default" : "secondary"} className={`uppercase tracking-[0.2em] px-5 py-2 text-xs font-black rounded-xl shadow-lg ${data.status === "COMPLETED" ? "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/20" : "shadow-gray-200"}`}>
-                                {data.status}
+                                {STATUS_AR[String(data.status ?? "").toLowerCase()] ?? data.status}
                             </Badge>
                         </div>
                     </div>
@@ -273,11 +283,11 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                                     )}
                                     <td className="px-8 py-6 text-right font-black text-gray-700">{item.quantity}</td>
                                     <td className="px-8 py-6 text-right text-gray-500 font-bold tabular-nums">
-                                        {Number(item.price).toLocaleString()} <span className="text-[10px] font-black opacity-40 uppercase ml-1">{data.currency}</span>
+                                        {Number(item.price).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-[10px] font-black opacity-40 uppercase ml-1">{data.currency}</span>
                                     </td>
                                     <td className="px-8 py-6 text-right">
                                         <span className="text-gray-900 font-black text-lg tabular-nums">
-                                            {(item.quantity * item.price).toLocaleString()}
+                                            {(item.quantity * item.price).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                         </span>
                                         <span className="text-[11px] font-black text-gray-400 uppercase ml-2 tabular-nums">{data.currency}</span>
                                     </td>
@@ -297,14 +307,14 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                             </div>
                             <div className="flex items-center gap-3 px-2 text-[9px] text-gray-300 font-black uppercase tracking-[0.2em]">
                                 <ShieldCheck className="h-4 w-4" />
-                                Authenticated by Makhzanko ERP
+                                صادرة من مخزنكو
                             </div>
                         </div>
 
                         <div className="w-96 space-y-5">
                             <div className="flex justify-between items-center text-gray-500 font-black px-4">
                                 <span className="uppercase text-[10px] tracking-[0.3em]">{t("Invoices.subtotal")}</span>
-                                <span className="text-xl tabular-nums">{Number(data.subtotal).toLocaleString()} <span className="text-xs font-bold ml-1">{data.currency}</span></span>
+                                <span className="text-xl tabular-nums">{Number(data.subtotal).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs font-bold ml-1">{data.currency}</span></span>
                             </div>
 
                             {data.discountAmount > 0 && settings.showDiscount !== false && (
@@ -314,7 +324,7 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                                         {t("Invoices.discount")}
                                         {data.discountType === "percentage" && data.discountValue && ` (${data.discountValue}%)`}
                                     </span>
-                                    <span className="font-black text-xl tabular-nums">-{Number(data.discountAmount).toLocaleString()} <span className="text-xs ml-1">{data.currency}</span></span>
+                                    <span className="font-black text-xl tabular-nums">-{Number(data.discountAmount).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span className="text-xs ml-1">{data.currency}</span></span>
                                 </div>
                             )}
 
@@ -328,7 +338,7 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                                 <span className="text-[11px] font-black uppercase tracking-[0.4em] mb-2 opacity-60 leading-none">{t("Invoices.grand_total")}</span>
                                 <div className="flex items-baseline justify-between relative z-10">
                                     <span className="text-4xl font-black tabular-nums tracking-tighter">
-                                        {Number(data.total).toLocaleString()}
+                                        {Number(data.total).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                     </span>
                                     <span className="text-sm font-black uppercase tracking-widest">{data.currency}</span>
                                 </div>
@@ -357,7 +367,7 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                             </div>
                             <div className="space-y-1">
                                 <p className="text-[10px] font-black text-gray-900 uppercase tracking-[0.2em]">{t("Invoices.authorized_signature")}</p>
-                                <p className="text-[8px] font-bold text-gray-400 uppercase tracking-widest">Valid without physical stamp</p>
+                                <p className="text-[8px] font-bold text-gray-400 uppercase tracking-widest">لا تحتاج إلى ختم</p>
                             </div>
                         </div>
                     </div>
@@ -435,4 +445,3 @@ function TrendingDown(props: any) {
         </svg>
     )
 }
-
