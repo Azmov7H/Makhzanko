@@ -176,7 +176,7 @@ export default function DashboardPage() {
         <div className="space-y-8 text-start pb-10">
             <div>
                 <h1 className="text-4xl md:text-5xl font-black tracking-tight text-foreground italic">
-                    {text.greeting} 👋
+                    {text.greeting}
                 </h1>
                 <p className="text-muted-foreground mt-2 text-lg font-medium max-w-2xl">{text.subtitle}</p>
             </div>
