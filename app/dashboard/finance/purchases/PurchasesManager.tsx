@@ -5,6 +5,7 @@
 // stock movement in the same transaction as the purchase.
 
 import { useCallback, useEffect, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Plus, RefreshCw, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -283,11 +284,9 @@ export function PurchasesManager() {
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="date">{text.date}</Label>
-                                    <Input
-                                        id="date"
-                                        type="date"
+                                    <DateField
                                         value={form.date}
-                                        onChange={(event) => setForm({ ...form, date: event.target.value })}
+                                        onChange={(value) => setForm({ ...form, date: value })}
                                     />
                                 </div>
                             </div>

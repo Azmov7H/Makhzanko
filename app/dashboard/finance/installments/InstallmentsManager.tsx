@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { CalendarClock, Check, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -304,12 +305,9 @@ export function InstallmentsManager() {
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="dueDate">{text.dueDate}</Label>
-                                    <Input
-                                        id="dueDate"
-                                        type="date"
+                                    <DateField
                                         value={form.dueDate}
-                                        onChange={(event) => setForm({ ...form, dueDate: event.target.value })}
-                                        required
+                                        onChange={(value) => setForm({ ...form, dueDate: value })}
                                     />
                                 </div>
                                 <div className="space-y-1">
