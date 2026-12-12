@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
@@ -335,11 +336,19 @@ export default function ReturnForm() {
                             </div>
                             <div className="space-y-2">
                                 <Label>{text.from}</Label>
-                                <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                                <DateField
+                                    value={from}
+                                    onChange={setFrom}
+                                    placeholder={locale === "ar" ? "يوم/شهر/سنة" : "dd/mm/yyyy"}
+                                />
                             </div>
                             <div className="space-y-2">
                                 <Label>{text.to}</Label>
-                                <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+                                <DateField
+                                    value={to}
+                                    onChange={setTo}
+                                    placeholder={locale === "ar" ? "يوم/شهر/سنة" : "dd/mm/yyyy"}
+                                />
                             </div>
                         </div>
                         <Button onClick={search} disabled={searching}>
