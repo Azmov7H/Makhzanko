@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import Link from "next/link";
 
 type Product = {
     id: string;
@@ -225,7 +226,12 @@ export function ProductsManager() {
                                     className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-6 py-4"
                                 >
                                     <div>
-                                        <p className="font-medium">{product.name}</p>
+                                        <Link
+                                            href={`/dashboard/inventory/products/${product.id}`}
+                                            className="font-medium hover:text-primary transition-colors"
+                                        >
+                                            {product.name}
+                                        </Link>
                                         <p className="text-xs text-muted-foreground font-mono">{product.sku}</p>
                                     </div>
                                     <div className="flex items-center gap-4 text-sm">
