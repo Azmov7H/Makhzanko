@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Plus, Receipt, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -240,11 +241,9 @@ export function ExpensesManager() {
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="date">{text.date}</Label>
-                                    <Input
-                                        id="date"
-                                        type="date"
+                                    <DateField
                                         value={form.date}
-                                        onChange={(event) => setForm({ ...form, date: event.target.value })}
+                                        onChange={(value) => setForm({ ...form, date: value })}
                                     />
                                 </div>
                             </div>
