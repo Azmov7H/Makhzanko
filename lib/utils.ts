@@ -9,7 +9,7 @@ export function formatCurrency(amount: number) {
   return new Intl.NumberFormat("en-EG", {
     style: "currency",
     currency: "EGP",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(amount);
 }
