@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Eye, RefreshCw } from "lucide-react";
 import { api } from "@/lib/api/v1";
+import { formatDate } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/context";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -163,7 +164,7 @@ export default function InvoicesPage() {
                                     <TableRow key={sale.id} className="border-primary/5">
                                         <TableCell className="px-8 font-mono font-black text-sm">#{sale.number}</TableCell>
                                         <TableCell className="font-bold text-sm tabular-nums">
-                                            {new Date(sale.createdAt).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}
+                                            {formatDate(sale.createdAt, locale)}
                                         </TableCell>
                                         <TableCell className="font-bold">
                                             {sale.customerId ? customers.get(sale.customerId) ?? "—" : text.walk_in}
