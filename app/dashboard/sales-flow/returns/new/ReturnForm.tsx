@@ -57,7 +57,8 @@ const TEXT = {
         to: "إلى تاريخ",
         search: "بحث",
         searching: "جارٍ البحث...",
-        noSales: "لا توجد فواتير مطابقة. جرّب عميلًا آخر أو وسّع المدة.",
+        noSales: "لا توجد فاتورة مطابقة لهذا البحث.",
+        noSalesHelp: "جرّب عميلًا آخر، أو ابحث بالصنف خلال مدة أوسع، أو اترك التاريخ فارغًا. المرتجع لازم يكون مرتبط بفاتورة مسجّلة: لو البيع نفسه مش مسجّل في البرنامج، ما ينفعش يتسجل مرتجع، وسجّل الصنف كتسوية مخزون بدل كده.",
         saleNumber: "فاتورة",
         saleDate: "التاريخ",
         saleTotal: "الإجمالي",
@@ -105,7 +106,8 @@ const TEXT = {
         to: "To",
         search: "Search",
         searching: "Searching...",
-        noSales: "No matching sales. Try another customer or a wider date range.",
+        noSales: "No sale matches this search.",
+        noSalesHelp: "Try another customer, search by product over a wider range, or leave the dates empty. A return has to point at a sale that is in the system: if the sale was never recorded here, it cannot be entered as a return - record the goods as a stock adjustment instead.",
         saleNumber: "Sale",
         saleDate: "Date",
         saleTotal: "Total",
@@ -346,7 +348,10 @@ export default function ReturnForm() {
                         </Button>
 
                         {searched && sales.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">{text.noSales}</p>
+                            <div className="rounded-xl border bg-muted/40 px-4 py-3">
+                                <p className="font-medium">{text.noSales}</p>
+                                <p className="mt-1 text-sm text-muted-foreground">{text.noSalesHelp}</p>
+                            </div>
                         ) : null}
 
                         {sales.length > 0 ? (
