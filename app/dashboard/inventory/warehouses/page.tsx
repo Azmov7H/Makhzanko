@@ -1,42 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Suspense } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WarehousesClient } from "./WarehousesClient";
-import { getAuthToken } from "@/lib/auth/AuthContext";
+import { api, ApiError } from "@/lib/api/v1";
+
+type Warehouse = { id: string; name: string; code: string };
 
 export default function WarehousesPage() {
-    const [warehouses, setWarehouses] = useState<any[]>([]);
+    const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const load = useCallback(async () => {
+        setLoading(true);
+        setError("");
+        try {
+            setWarehouses(await api<Warehouse[]>("/warehouses"));
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : String(err));
+        } finally {
+            setLoading(false);
+        }
+    }, []);
 
     useEffect(() => {
-        const fetchWarehouses = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/warehouses`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    setWarehouses(data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch warehouses:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchWarehouses();
-    }, []);
+        load();
+    }, [load]);
 
     if (loading) return <WarehousesSkeleton />;
 
     return (
         <div className="max-w-7xl mx-auto pb-20 px-4 sm:px-6 lg:px-8">
-            <WarehousesClient
-                warehouses={warehouses}
-            />
+            {error ? (
+                <div className="mb-6 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                    {error}
+                </div>
+            ) : null}
+            <WarehousesClient warehouses={warehouses} />
         </div>
     );
 }
