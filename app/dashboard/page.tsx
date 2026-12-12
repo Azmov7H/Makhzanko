@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowLeft, Banknote, Package, Receipt, ShoppingCart, Tre
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api/v1";
+import { formatDateTime } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n/context";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -267,7 +268,7 @@ export default function DashboardPage() {
                                                 #{sale.number}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {new Date(sale.createdAt).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}
+                                                {formatDateTime(sale.createdAt, locale)}
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-3">

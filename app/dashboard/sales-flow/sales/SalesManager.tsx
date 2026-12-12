@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import { formatDateTime } from "@/lib/dates";
 
 type Warehouse = { id: string; name: string; code: string };
 type Product = { id: string; sku: string; name: string; unit: string; price: string };
@@ -455,9 +456,7 @@ export function SalesManager() {
                                         <div>
                                             <p className="font-medium">#{sale.number}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                {new Date(sale.createdAt).toLocaleString(
-                                                    locale === "ar" ? "ar-EG" : "en-GB"
-                                                )}
+                                                {formatDateTime(sale.createdAt, locale)}
                                                 {sale.customerId
                                                     ? ` · ${customerLabel.get(sale.customerId) ?? ""}`
                                                     : ""}
