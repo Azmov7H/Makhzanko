@@ -1,471 +1,533 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useI18n } from "@/lib/i18n/context";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Loader2, RotateCcw, AlertTriangle, Package, FileCheck, ClipboardList, TrendingDown, Info, Sparkles, CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
-import { getAuthToken } from "@/lib/auth/AuthContext";
-import { motion, AnimatePresence } from "framer-motion";
-import { formatCurrency, cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n/context";
+import { api, ApiError } from "@/lib/api/v1";
+import { formatCurrency } from "@/lib/utils";
+import { formatDate } from "@/lib/dates";
 
-interface ReturnableItem {
+type Customer = { id: string; name: string };
+type Product = { id: string; sku: string; name: string };
+type Sale = {
+    id: string;
+    number: number;
+    customerId: string | null;
+    total: string;
+    paid: boolean;
+    createdAt: string;
+    voidedAt: string | null;
+    returnedTotal: string;
+};
+type SaleItem = {
+    id: string;
     productId: string;
-    productName: string;
-    productSku: string;
-    originalQuantity: number;
-    returnedQuantity: number;
-    returnableQuantity: number;
-    price: number;
+    quantity: string;
+    unitPrice: string;
+    lineTotal: string;
+    returnedQuantity: string;
+};
+type SaleReturn = {
+    id: string;
+    number: number;
+    total: string;
+    credited: string;
+    cash: string;
+    method: string;
+    reason: string | null;
+    createdAt: string;
+};
+type SaleDetail = Sale & { items: SaleItem[]; returns: SaleReturn[] };
+
+const TEXT = {
+    ar: {
+        title: "تسجيل مرتجع",
+        subtitle: "اختر الفاتورة التي رجع منها الصنف، ثم حدد الكمية وطريقة التسوية.",
+        findSale: "ابحث عن الفاتورة",
+        customer: "العميل",
+        anyCustomer: "أي عميل",
+        product: "الصنف",
+        anyProduct: "أي صنف",
+        from: "من تاريخ",
+        to: "إلى تاريخ",
+        search: "بحث",
+        searching: "جارٍ البحث...",
+        noSales: "لا توجد فواتير مطابقة. جرّب عميلًا آخر أو وسّع المدة.",
+        saleNumber: "فاتورة",
+        saleDate: "التاريخ",
+        saleTotal: "الإجمالي",
+        alreadyReturned: "مرتجع سابقًا",
+        paid: "مدفوعة",
+        unpaid: "آجلة",
+        cancelled: "ملغاة",
+        choose: "اختيار",
+        lines: "الأصناف التي رجعت",
+        quantity: "الكمية",
+        sold: "المباع",
+        returned: "المرتجع سابقًا",
+        canReturn: "المتاح",
+        method: "طريقة التسوية",
+        credit: "خصم من المديونية",
+        cash: "نقدي من الدرج",
+        creditHint: "ينقص ما على العميل من هذا الصنف.",
+        cashHint: "يخرج من درج النقدية.",
+        methodRequired: "اختر طريقة التسوية قبل الحفظ.",
+        reason: "سبب الإرجاع",
+        reasonHint: "مثال: المقاس غلط، الصنف تالف.",
+        total: "إجمالي المرتجع",
+        credited: "يخصم من المديونية",
+        cashOut: "نقدي للعميل",
+        debtBefore: "المديونية الحالية",
+        debtAfter: "المديونية بعد المرتجع",
+        remainderNote: "أي مبلغ لا تقابله مديونية يُرد نقدًا.",
+        save: "حفظ المرتجع",
+        saving: "جارٍ الحفظ...",
+        cancel: "إلغاء",
+        emptyLine: "أدخل كمية في صنف واحد على الأقل.",
+        tooMuch: "الكمية أكبر من المتاح في هذا الصنف.",
+        back: "رجوع",
+        done: "تم تسجيل المرتجع.",
+    },
+    en: {
+        title: "Record a return",
+        subtitle: "Pick the sale the goods came back from, then the quantity and how it is settled.",
+        findSale: "Find the sale",
+        customer: "Customer",
+        anyCustomer: "Any customer",
+        product: "Product",
+        anyProduct: "Any product",
+        from: "From",
+        to: "To",
+        search: "Search",
+        searching: "Searching...",
+        noSales: "No matching sales. Try another customer or a wider date range.",
+        saleNumber: "Sale",
+        saleDate: "Date",
+        saleTotal: "Total",
+        alreadyReturned: "Returned so far",
+        paid: "Paid",
+        unpaid: "Unpaid",
+        cancelled: "Cancelled",
+        choose: "Choose",
+        lines: "What came back",
+        quantity: "Quantity",
+        sold: "Sold",
+        returned: "Already back",
+        canReturn: "Available",
+        method: "How it is settled",
+        credit: "Against what is owed",
+        cash: "Cash from the till",
+        creditHint: "Lowers what the customer owes on this sale.",
+        cashHint: "Leaves the cash drawer.",
+        methodRequired: "Choose how the return is settled before saving.",
+        reason: "Why it came back",
+        reasonHint: "For example: wrong size, damaged item.",
+        total: "Return total",
+        credited: "Cancels debt",
+        cashOut: "Cash to the customer",
+        debtBefore: "Owed now",
+        debtAfter: "Owed after the return",
+        remainderNote: "Anything that cannot cancel real debt is paid in cash.",
+        save: "Save the return",
+        saving: "Saving...",
+        cancel: "Cancel",
+        emptyLine: "Enter a quantity on at least one line.",
+        tooMuch: "That is more than is available on this line.",
+        back: "Back",
+        done: "The return is recorded.",
+    },
+};
+
+function money(value: string | number) {
+    return formatCurrency(typeof value === "number" ? value : Number(value || 0));
 }
 
-interface ReturnFormProps {
-    invoiceId: string;
-    currency: string;
-}
-
-export default function ReturnForm({ invoiceId, currency }: ReturnFormProps) {
-    const { t } = useI18n();
+export default function ReturnForm() {
+    const { locale } = useI18n();
+    const text = TEXT[locale === "ar" ? "ar" : "en"];
     const router = useRouter();
-    const [isPending, startTransition] = useTransition();
-    const [isLoading, setIsLoading] = useState(true);
 
-    const [invoiceData, setInvoiceData] = useState<{
-        invoiceToken: string;
-        invoiceSubtotal: number;
-        invoiceDiscountAmount: number;
-        invoiceTotal: number;
-        items: ReturnableItem[];
-    } | null>(null);
+    const [customers, setCustomers] = useState<Customer[]>([]);
+    const [products, setProducts] = useState<Product[]>([]);
 
-    const [selectedItems, setSelectedItems] = useState<Map<string, number>>(new Map());
+    const [customerId, setCustomerId] = useState("");
+    const [productId, setProductId] = useState("");
+    const [from, setFrom] = useState("");
+    const [to, setTo] = useState("");
+
+    const [sales, setSales] = useState<Sale[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [searched, setSearched] = useState(false);
+
+    const [sale, setSale] = useState<SaleDetail | null>(null);
+    const [quantities, setQuantities] = useState<Record<string, string>>({});
+    const [method, setMethod] = useState<"credit" | "cash" | "">("");
     const [reason, setReason] = useState("");
-    const [notes, setNotes] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
 
     useEffect(() => {
-        const fetchData = async () => {
-            try {
-                const token = getAuthToken();
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/returns/returnable-items?invoiceId=${invoiceId}`, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                if (!res.ok) throw new Error("Failed to fetch returnable items");
-                const result = await res.json();
-                
-                setInvoiceData({
-                    ...result,
-                    invoiceToken: result.invoiceToken || "N/A",
-                });
-                setIsLoading(false);
-            } catch (error: any) {
-                toast.error(error.message || t("Common.error"));
-                setIsLoading(false);
-            }
-        };
-        fetchData();
-    }, [invoiceId, t]);
+        api<Customer[]>("/customers")
+            .then(setCustomers)
+            .catch(() => setCustomers([]));
+        api<Product[]>("/products")
+            .then(setProducts)
+            .catch(() => setProducts([]));
+    }, []);
 
-    const toggleItem = (productId: string, maxQty: number) => {
-        setSelectedItems(prev => {
-            const newMap = new Map(prev);
-            if (newMap.has(productId)) {
-                newMap.delete(productId);
-            } else {
-                newMap.set(productId, maxQty);
-            }
-            return newMap;
+    const search = useCallback(async () => {
+        setSearching(true);
+        setError("");
+        setSale(null);
+        try {
+            const params = new URLSearchParams();
+            if (customerId) params.set("customerId", customerId);
+            if (productId) params.set("productId", productId);
+            if (from) params.set("from", from);
+            if (to) params.set("to", to);
+            const rows = await api<Sale[]>(`/sales?${params.toString()}`);
+            setSales(rows);
+            setSearched(true);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : String(err));
+            setSales([]);
+        } finally {
+            setSearching(false);
+        }
+    }, [customerId, productId, from, to]);
+
+    const openSale = useCallback(async (id: string) => {
+        setError("");
+        setMethod("");
+        setQuantities({});
+        try {
+            const detail = await api<SaleDetail>(`/sales/${id}`);
+            setSale(detail);
+            setSearched(false);
+            setSales([]);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : String(err));
+        }
+    }, []);
+
+    const lines = useMemo(() => {
+        if (!sale) return [];
+        return sale.items.map((item) => {
+            const available = Number(item.quantity) - Number(item.returnedQuantity);
+            const typed = Number(quantities[item.id] ?? "");
+            const quantity = Number.isFinite(typed) && typed > 0 ? typed : 0;
+            return { item, available, quantity };
         });
-    };
+    }, [sale, quantities]);
 
-    const updateQuantity = (productId: string, qty: number, maxQty: number) => {
-        setSelectedItems(prev => {
-            const newMap = new Map(prev);
-            if (qty <= 0) {
-                newMap.delete(productId);
-            } else {
-                newMap.set(productId, Math.min(qty, maxQty));
-            }
-            return newMap;
-        });
-    };
+    const total = lines.reduce(
+        (sum, line) => sum + line.quantity * Number(line.item.unitPrice),
+        0
+    );
 
-    // Calculate refund preview
-    const selectedItemsTotal = invoiceData ? Array.from(selectedItems.entries()).reduce((sum: number, [productId, qty]) => {
-        const item = invoiceData.items.find(i => i.productId === productId);
-        return sum + (item?.price || 0) * qty;
-    }, 0) : 0;
-
-    const proportion = invoiceData && invoiceData.invoiceSubtotal > 0
-        ? selectedItemsTotal / invoiceData.invoiceSubtotal
+    const creditedSoFar = sale
+        ? sale.returns.reduce((sum, ret) => sum + Number(ret.credited), 0)
         : 0;
-    const discountShare = invoiceData ? invoiceData.invoiceDiscountAmount * proportion : 0;
-    const estimatedRefund = selectedItemsTotal - discountShare;
+    const debt = sale && !sale.paid ? Math.max(0, Number(sale.total) - creditedSoFar) : 0;
+    const credit = method === "credit" ? Math.min(total, debt) : 0;
+    const cash = Math.max(0, total - credit);
+    const debtAfter = Math.max(0, debt - credit);
 
-    const handleSubmit = () => {
-        if (selectedItems.size === 0) {
-            toast.error(t("Returns.select_items_error"));
+    const tooMuch = lines.some((line) => line.quantity > line.available + 0.0005);
+    const hasLine = lines.some((line) => line.quantity > 0);
+
+    const save = async () => {
+        if (!sale) return;
+        setError("");
+        if (!hasLine) {
+            setError(text.emptyLine);
             return;
         }
-        if (!reason.trim()) {
-            toast.error(t("Returns.provide_reason_error"));
+        if (tooMuch) {
+            setError(text.tooMuch);
             return;
         }
-
-        startTransition(async () => {
-            try {
-                const token = getAuthToken();
-                const items = Array.from(selectedItems.entries()).map(([productId, quantity]) => ({
-                    productId,
-                    quantity,
-                }));
-
-                const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/returns`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`
-                    },
-                    body: JSON.stringify({
-                        invoiceId,
-                        items,
-                        reason: reason.trim(),
-                        notes: notes.trim() || undefined,
-                    })
-                });
-
-                if (!res.ok) {
-                    const error = await res.json();
-                    throw new Error(error.message || "Failed to process return");
-                }
-
-                const result = await res.json();
-                toast.success(t("Returns.success_msg", { token: result.token ?? "", }));
-                router.push(`/dashboard/sales-flow/returns`);
-            } catch (error: any) {
-                toast.error(error.message || t("Common.error"));
-            }
-        });
+        if (!method) {
+            setError(text.methodRequired);
+            return;
+        }
+        setSaving(true);
+        try {
+            await api("/returns", {
+                method: "POST",
+                body: JSON.stringify({
+                    saleId: sale.id,
+                    method,
+                    reason: reason.trim() || null,
+                    items: lines
+                        .filter((line) => line.quantity > 0)
+                        .map((line) => ({
+                            saleItemId: line.item.id,
+                            quantity: String(line.quantity),
+                        })),
+                }),
+            });
+            router.push("/dashboard/sales-flow/returns");
+            router.refresh();
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : String(err));
+        } finally {
+            setSaving(false);
+        }
     };
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center h-[50vh] gap-8">
-                <div className="relative">
-                    <div className="absolute inset-0 bg-primary/10 blur-2xl rounded-full scale-150 animate-pulse" />
-                    <Loader2 className="h-16 w-16 animate-spin text-primary relative z-10" />
-                </div>
-                <div className="space-y-2 text-center">
-                    <p className="font-black italic text-xl tracking-widest uppercase text-primary animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        {t("Common.loading") || "Initalizing Return Protocol"}
-                    </p>
-                    <p className="text-muted-foreground font-medium animate-pulse">{t("Returns.loading_details") || "Synchronizing with cloud ledger..."}</p>
-                </div>
-            </div>
-        );
-    }
-
-    if (!invoiceData || invoiceData.items.length === 0) {
-        return (
-            <Card className="border-none shadow-3xl bg-card/40 backdrop-blur-3xl rounded-[3rem] overflow-hidden animate-in zoom-in-95 duration-500">
-                <CardContent className="flex flex-col items-center justify-center py-24 px-10 text-center relative group">
-                    <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-yellow-500/20 to-transparent" />
-                    <div className="p-8 bg-yellow-500/10 rounded-[2rem] mb-10 group-hover:scale-110 transition-transform duration-500 shadow-xl shadow-yellow-500/5">
-                        <AlertTriangle className="h-20 w-20 text-yellow-500" />
-                    </div>
-                    <h3 className="text-4xl font-black italic tracking-tight mb-4">{t("Returns.no_items_available")}</h3>
-                    <p className="text-muted-foreground max-w-md font-medium text-lg leading-relaxed">
-                        {t("Returns.all_items_returned")}
-                    </p>
-                    <Button
-                        variant="outline"
-                        className="mt-12 h-16 px-12 rounded-2xl font-black border-primary/10 bg-card/40 backdrop-blur-xl hover:bg-primary/5 hover:border-primary/20 transition-all duration-500 group overflow-hidden"
-                        onClick={() => router.back()}
-                    >
-                        <div className="relative z-10 flex items-center gap-3">
-                            <RotateCcw className="h-6 w-6 text-primary group-hover:rotate-180 transition-transform duration-700" />
-                            <span className="uppercase tracking-widest text-primary/70">{t("Common.back")}</span>
-                        </div>
-                    </Button>
-                </CardContent>
-            </Card>
-        );
-    }
 
     return (
-        <div className="grid gap-12 lg:grid-cols-12 pb-24 text-start">
-            {/* Items Selection */}
-            <div className="lg:col-span-8 space-y-8">
-                <Card className="border-none shadow-3xl bg-card/60 backdrop-blur-3xl rounded-[3rem] overflow-hidden group">
-                    <CardHeader className="p-12 pb-8 bg-primary/5 border-b border-primary/5 relative">
-                        <div className="flex items-center gap-6">
-                            <div className="p-4 bg-primary/10 rounded-[1.5rem] shadow-xl shadow-primary/5 text-primary group-hover:scale-110 transition-all duration-500">
-                                <Package className="h-8 w-8" />
+        <div className="space-y-8">
+            <div>
+                <h1 className="text-3xl font-bold tracking-tight">{text.title}</h1>
+                <p className="text-muted-foreground mt-2">{text.subtitle}</p>
+            </div>
+
+            {error ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+                    {error}
+                </div>
+            ) : null}
+
+            {!sale ? (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>{text.findSale}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="space-y-2">
+                                <Label>{text.customer}</Label>
+                                <select
+                                    className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
+                                    value={customerId}
+                                    onChange={(event) => setCustomerId(event.target.value)}
+                                >
+                                    <option value="">{text.anyCustomer}</option>
+                                    {customers.map((customer) => (
+                                        <option key={customer.id} value={customer.id}>
+                                            {customer.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                            <div>
-                                <CardTitle className="text-3xl font-black italic tracking-tight uppercase">
-                                    {t("Returns.select_items")}
-                                </CardTitle>
-                                <div className="flex items-center gap-3 mt-2">
-                                    <Badge variant="outline" className="h-8 rounded-xl px-4 font-black border-primary/20 bg-primary/5 text-primary tracking-tighter text-base italic">
-                                        #{invoiceData.invoiceToken}
-                                    </Badge>
-                                    <span className="text-muted-foreground font-medium text-sm">
-                                        {t("Invoices.details")}
-                                    </span>
-                                </div>
+                            <div className="space-y-2">
+                                <Label>{text.product}</Label>
+                                <select
+                                    className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
+                                    value={productId}
+                                    onChange={(event) => setProductId(event.target.value)}
+                                >
+                                    <option value="">{text.anyProduct}</option>
+                                    {products.map((product) => (
+                                        <option key={product.id} value={product.id}>
+                                            {product.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>{text.from}</Label>
+                                <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>{text.to}</Label>
+                                <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
                             </div>
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-12 space-y-8">
-                        <AnimatePresence mode="popLayout">
-                            {invoiceData.items.map((item, idx) => {
-                                const isSelected = selectedItems.has(item.productId);
-                                const selectedQty = selectedItems.get(item.productId) || 0;
+                        <Button onClick={search} disabled={searching}>
+                            <Search className="me-2 h-4 w-4" />
+                            {searching ? text.searching : text.search}
+                        </Button>
 
-                                return (
-                                    <motion.div
-                                        key={item.productId}
-                                        initial={{ opacity: 0, x: -20 }}
-                                        animate={{ opacity: 1, x: 0 }}
-                                        transition={{ delay: idx * 0.05 }}
-                                        className={cn(
-                                            "relative p-8 border-2 rounded-[2.5rem] transition-all duration-700 overflow-hidden",
-                                            isSelected
-                                                ? "border-primary bg-primary/[0.03] shadow-2xl shadow-primary/5"
-                                                : "border-primary/5 bg-muted/20 hover:border-primary/20 hover:bg-muted/30"
-                                        )}
+                        {searched && sales.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">{text.noSales}</p>
+                        ) : null}
+
+                        {sales.length > 0 ? (
+                            <div className="divide-y rounded-xl border">
+                                {sales.map((row) => (
+                                    <div
+                                        key={row.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                                     >
-                                        <div className="flex items-center gap-8 relative z-10">
-                                            <div
-                                                onClick={() => toggleItem(item.productId, item.returnableQuantity)}
-                                                className={cn(
-                                                    "h-16 w-16 rounded-[1.25rem] flex items-center justify-center cursor-pointer transition-all duration-500",
-                                                    isSelected
-                                                        ? "bg-primary text-white scale-110 shadow-xl shadow-primary/20 rotate-6"
-                                                        : "bg-card border-2 border-primary/10 hover:border-primary/30"
-                                                )}
-                                            >
-                                                {isSelected ? (
-                                                    <CheckCircle2 className="h-8 w-8" />
-                                                ) : (
-                                                    <div className="h-4 w-4 rounded-sm border-2 border-primary/20" />
-                                                )}
+                                        <div className="space-y-1">
+                                            <p className="font-semibold">
+                                                {text.saleNumber} #{row.number}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {formatDate(row.createdAt, locale)} ·{" "}
+                                                {row.voidedAt
+                                                    ? text.cancelled
+                                                    : row.paid
+                                                      ? text.paid
+                                                      : text.unpaid}
+                                            </p>
+                                        </div>
+                                        <div className="text-sm">
+                                            {text.saleTotal}: {money(row.total)}
+                                            {Number(row.returnedTotal) > 0 ? (
+                                                <span className="text-muted-foreground">
+                                                    {" "}
+                                                    · {text.alreadyReturned}: {money(row.returnedTotal)}
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                        <Button variant="outline" onClick={() => openSale(row.id)}>
+                                            {text.choose}
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : null}
+                    </CardContent>
+                </Card>
+            ) : (
+                <div className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                {text.saleNumber} #{sale.number} · {formatDate(sale.createdAt, locale)}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid gap-4 text-sm sm:grid-cols-3">
+                                <div>
+                                    <p className="text-muted-foreground">{text.saleTotal}</p>
+                                    <p className="font-semibold">{money(sale.total)}</p>
+                                </div>
+                                <div>
+                                    <p className="text-muted-foreground">{text.debtBefore}</p>
+                                    <p className="font-semibold">{money(debt)}</p>
+                                </div>
+                                <div>
+                                    <p className="text-muted-foreground">{text.method}</p>
+                                    <p className="font-semibold">
+                                        {sale.paid ? text.paid : text.unpaid}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="space-y-3">
+                                <p className="font-semibold">{text.lines}</p>
+                                {lines.map(({ item, available }) => {
+                                    const product = products.find((row) => row.id === item.productId);
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3"
+                                        >
+                                            <div>
+                                                <p className="font-medium">
+                                                    {product ? product.name : item.productId}
+                                                </p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {text.sold}: {item.quantity} · {text.returned}:{" "}
+                                                    {item.returnedQuantity} · {text.canReturn}:{" "}
+                                                    {available} · {money(item.unitPrice)}
+                                                </p>
                                             </div>
-                                            <div className="flex-1 min-w-0">
-                                                <Label
-                                                    onClick={() => toggleItem(item.productId, item.returnableQuantity)}
-                                                    className="text-2xl font-black italic tracking-tight block cursor-pointer group-hover:text-primary transition-colors truncate"
-                                                >
-                                                    {item.productName}
-                                                </Label>
-                                                <div className="flex items-center gap-3 mt-1">
-                                                    <span className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground/60">{item.productSku}</span>
-                                                    {item.returnedQuantity > 0 && (
-                                                        <Badge variant="secondary" className="h-6 rounded-lg px-2 text-[10px] font-black uppercase tracking-widest bg-yellow-500/10 text-yellow-600 border border-yellow-500/10">
-                                                            {t("Returns.already_returned", { count: item.returnedQuantity })}
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div className="text-right shrink-0">
-                                                <div className="flex flex-col items-end gap-1">
-                                                    <span className="text-2xl font-black italic tracking-tighter text-primary">
-                                                        {formatCurrency(item.price)}
-                                                    </span>
-                                                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/40">
-                                                        {t("Invoices.price")}
-                                                    </span>
-                                                </div>
+                                            <div className="w-28">
+                                                <Input
+                                                    type="number"
+                                                    min="0"
+                                                    step="0.001"
+                                                    max={available}
+                                                    value={quantities[item.id] ?? ""}
+                                                    onChange={(event) =>
+                                                        setQuantities((current) => ({
+                                                            ...current,
+                                                            [item.id]: event.target.value,
+                                                        }))
+                                                    }
+                                                    placeholder="0"
+                                                />
                                             </div>
                                         </div>
-
-                                        <AnimatePresence>
-                                            {isSelected && (
-                                                <motion.div
-                                                    initial={{ height: 0, opacity: 0 }}
-                                                    animate={{ height: "auto", opacity: 1 }}
-                                                    exit={{ height: 0, opacity: 0 }}
-                                                    className="mt-10 pt-10 border-t border-primary/10 relative z-10"
-                                                >
-                                                    <div className="flex flex-col sm:flex-row sm:items-end gap-8">
-                                                        <div className="w-full sm:w-48 space-y-4">
-                                                            <div className="flex items-center gap-2 mb-1">
-                                                                <Info className="h-4 w-4 text-primary" />
-                                                                <Label className="font-black text-[10px] uppercase tracking-widest text-primary/60">{t("Returns.return_qty")}</Label>
-                                                            </div>
-                                                            <div className="relative group">
-                                                                <Input
-                                                                    type="number"
-                                                                    min={1}
-                                                                    max={item.returnableQuantity}
-                                                                    value={selectedQty}
-                                                                    onChange={(e) => updateQuantity(item.productId, parseInt(e.target.value) || 0, item.returnableQuantity)}
-                                                                    className="h-16 rounded-2xl bg-card border-2 border-primary/20 focus:border-primary text-center font-black text-2xl shadow-inner group-hover:border-primary/40 transition-all placeholder:text-muted-foreground/20"
-                                                                />
-                                                                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex flex-col gap-1 items-center">
-                                                                    <div className="w-1 h-3 bg-primary/20 rounded-full" />
-                                                                    <div className="w-1 h-1 bg-primary/20 rounded-full" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex-1 pb-4">
-                                                            <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 flex items-center justify-between">
-                                                                <span className="text-sm font-bold text-muted-foreground">
-                                                                    {t("Returns.available_for_return")}
-                                                                </span>
-                                                                <span className="font-black text-primary px-3 py-1 bg-white rounded-xl shadow-sm italic tabular-nums">
-                                                                    {item.returnableQuantity}
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
-
-                                        {/* Background Decoration */}
-                                        <div className={cn(
-                                            "absolute right-0 top-0 w-32 h-full bg-gradient-to-l from-primary/5 to-transparent transition-opacity duration-700",
-                                            isSelected ? "opacity-100" : "opacity-0"
-                                        )} />
-                                    </motion.div>
-                                );
-                            })}
-                        </AnimatePresence>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Return Summary Side Panel */}
-            <div className="lg:col-span-4 space-y-8">
-                <Card className="border-none shadow-3xl bg-card/70 backdrop-blur-3xl rounded-[3rem] overflow-hidden sticky top-12 border border-white/10 group">
-                    <CardHeader className="p-10 pb-6 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent border-b border-primary/5">
-                        <div className="flex items-center gap-4">
-                            <div className="p-3 bg-white/50 rounded-2xl shadow-sm text-primary">
-                                <ClipboardList className="h-7 w-7" />
+                                    );
+                                })}
                             </div>
-                            <div>
-                                <CardTitle className="text-2xl font-black italic tracking-tight uppercase">{t("Returns.summary")}</CardTitle>
-                                <div className="h-1 w-12 bg-primary/30 rounded-full mt-1" />
-                            </div>
-                        </div>
-                    </CardHeader>
 
-                    <CardContent className="p-10 space-y-10">
-                        <div className="space-y-8">
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <Label className="font-black text-[10px] uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">{t("Returns.return_reason")} *</Label>
-                                    <div className="p-1 bg-primary/10 rounded-lg">
-                                        <Info className="h-3.5 w-3.5 text-primary" />
-                                    </div>
+                            <div className="space-y-3">
+                                <p className="font-semibold">{text.method}</p>
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {(sale.paid
+                                        ? (["cash", "credit"] as const)
+                                        : (["credit", "cash"] as const)
+                                    ).map((option) => (
+                                        <button
+                                            key={option}
+                                            type="button"
+                                            onClick={() => setMethod(option)}
+                                            className={`rounded-xl border px-4 py-3 text-start transition ${
+                                                method === option
+                                                    ? "border-primary bg-primary/5"
+                                                    : "hover:border-primary/40"
+                                            }`}
+                                        >
+                                            <p className="font-semibold">
+                                                {option === "credit" ? text.credit : text.cash}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {option === "credit" ? text.creditHint : text.cashHint}
+                                            </p>
+                                        </button>
+                                    ))}
                                 </div>
-                                <Textarea
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label>{text.reason}</Label>
+                                <Input
                                     value={reason}
-                                    onChange={(e) => setReason(e.target.value)}
-                                    placeholder={t("Returns.return_reason_placeholder")}
-                                    className="rounded-[1.5rem] bg-muted/40 border-2 border-transparent focus:border-primary/30 transition-all resize-none font-bold text-lg p-6 min-h-[140px] shadow-inner focus:bg-white/50"
+                                    onChange={(event) => setReason(event.target.value)}
+                                    placeholder={text.reasonHint}
                                 />
                             </div>
-                            <div className="space-y-4">
-                                <Label className="font-black text-[10px] uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">{t("Returns.additional_notes")}</Label>
-                                <Textarea
-                                    value={notes}
-                                    onChange={(e) => setNotes(e.target.value)}
-                                    placeholder={t("Returns.notes_placeholder")}
-                                    className="rounded-[1.5rem] bg-muted/40 border-2 border-transparent focus:border-primary/30 transition-all resize-none font-medium p-6 min-h-[100px] shadow-inner focus:bg-white/50"
-                                />
-                            </div>
-                        </div>
 
-                        <Separator className="bg-primary/5" />
-
-                        <div className="space-y-6">
-                            <div className="flex justify-between items-center px-2 group/val">
-                                <span className="text-sm font-bold text-muted-foreground group-hover/val:text-primary transition-colors">{t("Returns.items_value")}</span>
-                                <span className="font-black text-xl italic tracking-tighter tabular-nums">{formatCurrency(selectedItemsTotal)}</span>
-                            </div>
-
-                            <AnimatePresence>
-                                {discountShare > 0 && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, scale: 0.95 }}
-                                        className="flex justify-between items-center px-6 py-4 rounded-2xl bg-orange-500/5 text-orange-600 border border-orange-500/10 shadow-lg shadow-orange-500/5 relative overflow-hidden group/warn"
-                                    >
-                                        <div className="absolute inset-y-0 left-0 w-1 bg-orange-500/30" />
-                                        <span className="text-xs font-black uppercase tracking-widest flex items-center gap-2 italic">
-                                            <TrendingDown className="h-4 w-4 animate-bounce" />
-                                            {t("Returns.proportional_discount")}
-                                        </span>
-                                        <span className="font-black italic tabular-nums">-{formatCurrency(discountShare)}</span>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-
-                            <div className="relative group/refund">
-                                <div className="absolute -inset-2 bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent rounded-[2rem] blur-xl opacity-0 group-hover/refund:opacity-100 transition-opacity duration-700" />
-                                <div className="relative flex flex-col gap-2 p-8 rounded-[2rem] bg-emerald-500/10 border-2 border-emerald-500/20 shadow-2xl shadow-emerald-500/5 overflow-hidden">
-                                    <div className="absolute -right-4 -top-4 p-8 bg-emerald-500/5 rounded-full blur-2xl" />
-                                    <span className="text-[10px] font-black uppercase tracking-[0.3em] text-emerald-600/60 leading-none mb-1">{t("Returns.refund_amount")}</span>
-                                    <div className="flex items-baseline justify-between gap-4">
-                                        <span className="text-5xl font-black text-emerald-700 italic tracking-tighter tabular-nums drop-shadow-sm">
-                                            {formatCurrency(estimatedRefund)}
-                                        </span>
-                                    </div>
+                            <div className="rounded-xl border bg-muted/40 px-4 py-3 text-sm">
+                                <div className="flex justify-between">
+                                    <span>{text.total}</span>
+                                    <span className="font-semibold">{money(total)}</span>
                                 </div>
-                            </div>
-                        </div>
-
-                        {discountShare > 0 && (
-                            <div className="p-6 bg-orange-500/5 border border-orange-500/10 rounded-[1.5rem] flex items-start gap-4 animate-in slide-in-from-right-4 duration-700">
-                                <div className="p-2 bg-orange-500/20 rounded-xl shrink-0 shadow-lg shadow-orange-500/5">
-                                    <AlertTriangle className="h-5 w-5 text-orange-600" />
+                                <div className="flex justify-between">
+                                    <span>{text.credited}</span>
+                                    <span>{money(credit)}</span>
                                 </div>
-                                <p className="text-[10px] font-black text-orange-700/80 leading-relaxed uppercase tracking-tighter italic">
-                                    {t("Returns.refund_discount_warning")}
-                                </p>
+                                <div className="flex justify-between">
+                                    <span>{text.cashOut}</span>
+                                    <span>{money(cash)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span>{text.debtAfter}</span>
+                                    <span>{money(debtAfter)}</span>
+                                </div>
+                                <p className="mt-2 text-xs text-muted-foreground">{text.remainderNote}</p>
                             </div>
-                        )}
-                    </CardContent>
 
-                    <CardFooter className="p-10 pt-0">
-                        <Button
-                            onClick={handleSubmit}
-                            disabled={isPending || selectedItems.size === 0 || !reason.trim()}
-                            className={cn(
-                                "w-full h-20 rounded-[1.75rem] font-black text-xl italic gap-4 shadow-2xl transition-all duration-700 group/btn relative overflow-hidden",
-                                isPending || selectedItems.size === 0 || !reason.trim()
-                                    ? "bg-muted border-2 border-muted-foreground/10 text-muted-foreground/40"
-                                    : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-500/30 hover:shadow-emerald-500/50 hover:-translate-y-2 active:scale-95"
-                            )}
-                        >
-                            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover/btn:translate-x-full transition-transform duration-1000" />
-                            {isPending ? (
-                                <>
-                                    <Loader2 className="h-8 w-8 animate-spin" />
-                                    <span className="tracking-widest uppercase text-base">{t("Common.processing")}</span>
-                                </>
-                            ) : (
-                                <>
-                                    <FileCheck className="h-8 w-8 group-hover:scale-110 transition-transform duration-500" />
-                                    <span className="tracking-widest uppercase">{t("Returns.process_return")}</span>
-                                    <Sparkles className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity absolute right-8 top-4 animate-pulse" />
-                                </>
-                            )}
-                        </Button>
-                    </CardFooter>
-                </Card>
-            </div>
+                            <div className="flex gap-3">
+                                <Button onClick={save} disabled={saving}>
+                                    {saving ? text.saving : text.save}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        setSale(null);
+                                        setSearched(true);
+                                    }}
+                                >
+                                    {text.back}
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
         </div>
     );
 }
