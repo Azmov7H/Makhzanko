@@ -38,7 +38,8 @@ const TEXT = {
         apply: "عرض",
         loading: "جارٍ التحميل...",
         revenue: "المبيعات",
-        profit: "الربح",
+        profit: "المبيعات ناقص المصروفات",
+        profitNote: "تكلفة البضاعة غير محسوبة.",
         expenses: "المصروفات",
         purchases: "المشتريات",
         cash: "النقدية في الدرج",
@@ -63,7 +64,8 @@ const TEXT = {
         apply: "Show",
         loading: "Loading...",
         revenue: "Revenue",
-        profit: "Profit",
+        profit: "Sales minus expenses",
+        profitNote: "Cost of goods is not counted.",
         expenses: "Expenses",
         purchases: "Purchases",
         cash: "Cash in hand",
@@ -127,10 +129,10 @@ export default function AnalyticsPage() {
         );
     }, [summary]);
 
-    const cards = summary
+    const cards: { label: string; value: string; note?: string }[] = summary
         ? [
               { label: text.revenue, value: money(summary.revenue) },
-              { label: text.profit, value: money(summary.profit) },
+              { label: text.profit, value: money(summary.profit), note: text.profitNote },
               { label: text.expenses, value: money(summary.expenses) },
               { label: text.purchases, value: money(summary.purchases) },
               { label: text.cash, value: money(summary.cash) },
@@ -187,6 +189,9 @@ export default function AnalyticsPage() {
                                 <CardContent className="pt-6">
                                     <p className="text-sm text-muted-foreground">{card.label}</p>
                                     <p className="mt-1 text-2xl font-semibold">{card.value}</p>
+                                    {card.note ? (
+                                        <p className="text-muted-foreground mt-1 text-xs">{card.note}</p>
+                                    ) : null}
                                 </CardContent>
                             </Card>
                         ))}
