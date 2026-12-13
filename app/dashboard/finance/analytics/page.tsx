@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
 import { formatCurrency } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
+import { DateField } from "@/components/ui/date-field";
 
 type TopProduct = { name: string; sku: string; quantity: string; revenue: string };
 type DayPoint = { date: string; revenue: string; expenses: string };
@@ -154,11 +155,11 @@ export default function AnalyticsPage() {
                 <CardContent className="flex flex-wrap items-end gap-4 pt-6">
                     <div className="space-y-2">
                         <Label>{text.from}</Label>
-                        <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                        <DateField value={from} onChange={setFrom} />
                     </div>
                     <div className="space-y-2">
                         <Label>{text.to}</Label>
-                        <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+                        <DateField value={to} onChange={setTo} />
                     </div>
                     <Button onClick={load} disabled={loading}>
                         {text.apply}

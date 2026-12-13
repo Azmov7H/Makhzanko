@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { getAuthToken } from "@/lib/auth/AuthContext";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/dates";
 
 export function RecentSales({ locale }: { locale: string }) {
     const { t } = useI18n();
@@ -77,10 +78,3 @@ export function RecentSales({ locale }: { locale: string }) {
     );
 }
 
-function formatDate(date: string | Date, locale: string) {
-    if (!date) return "";
-    return new Date(date).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-US", {
-        month: "short",
-        day: "numeric",
-    });
-}

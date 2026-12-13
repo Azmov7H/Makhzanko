@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { LocaleLink as Link } from "@/components/ui/LocaleLink";
 import { motion } from "framer-motion";
+import { formatDate } from "@/lib/dates";
 
 interface SupplierDetailsProps {
     supplier: any;
@@ -25,7 +26,7 @@ interface SupplierDetailsProps {
 }
 
 export default function SupplierDetails({ supplier, stats }: SupplierDetailsProps) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500 max-w-7xl mx-auto">
@@ -215,7 +216,7 @@ export default function SupplierDetails({ supplier, stats }: SupplierDetailsProp
                                                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Date</p>
                                                     <div className="flex items-center gap-2 text-sm font-bold italic">
                                                         <Calendar className="h-3 w-3 text-primary/40" />
-                                                        {new Date(po.createdAt).toLocaleDateString()}
+                                                        {formatDate(po.createdAt, locale)}
                                                     </div>
                                                 </div>
                                                 <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:bg-primary/5 hover:text-primary rounded-xl">
@@ -245,7 +246,7 @@ export default function SupplierDetails({ supplier, stats }: SupplierDetailsProp
                                                 <div className="flex justify-between items-start mb-6">
                                                     <div className="space-y-1">
                                                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Due Date</p>
-                                                        <p className="text-sm font-black italic">{new Date(inst.dueDate).toLocaleDateString()}</p>
+                                                        <p className="text-sm font-black italic">{formatDate(inst.dueDate, locale)}</p>
                                                     </div>
                                                     <Badge variant="outline" className={cn(
                                                         "rounded-full px-3 py-1 font-black italic uppercase text-[9px]",
@@ -302,7 +303,7 @@ export default function SupplierDetails({ supplier, stats }: SupplierDetailsProp
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">Date</p>
                                                 <div className="flex items-center gap-2 text-sm font-bold italic">
                                                     <Calendar className="h-3 w-3 text-primary/40" />
-                                                    {new Date(payment.date).toLocaleDateString()}
+                                                    {formatDate(payment.date, locale)}
                                                 </div>
                                             </div>
                                         </CardContent>

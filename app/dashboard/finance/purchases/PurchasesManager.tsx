@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import { formatDate } from "@/lib/dates";
 
 type Purchase = {
     id: string;
@@ -404,7 +405,7 @@ export function PurchasesManager() {
                                                 #{row.number} · {row.supplierName}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {row.purchasedAt.slice(0, 10)}
+                                                {formatDate(row.purchasedAt, locale)}
                                                 {row.note ? ` · ${row.note}` : ""}
                                             </p>
                                         </div>

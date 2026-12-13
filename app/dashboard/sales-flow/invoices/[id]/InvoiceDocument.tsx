@@ -4,6 +4,7 @@ import { Printer, RotateCcw, Smartphone, Mail, MapPin, AlertTriangle, ShieldChec
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n/context";
+import { formatDate } from "@/lib/dates";
 
 interface InvoiceData {
     id?: string;
@@ -60,7 +61,7 @@ const STATUS_AR: Record<string, string> = {
 };
 
 export function InvoiceDocument({ data }: { data: InvoiceData }) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
 
     const handlePrint = () => {
         window.print();
@@ -199,11 +200,7 @@ export function InvoiceDocument({ data }: { data: InvoiceData }) {
                                 <p className="text-2xl font-mono font-black tracking-tighter text-gray-800">{data.token}</p>
                                 <div className="h-1.5 w-1.5 rounded-full bg-gray-300" />
                                 <p className="text-sm text-gray-400 font-black uppercase tracking-[0.2em]">
-                                    {new Date(data.date).toLocaleDateString(data.locale || 'en-US', {
-                                        year: 'numeric',
-                                        month: 'long',
-                                        day: 'numeric'
-                                    })}
+                                    {formatDate(data.date, data.locale || "ar")}
                                 </p>
                             </div>
                         </div>

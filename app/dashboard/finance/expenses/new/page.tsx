@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ArrowLeft, Save, Receipt, Tag, Calendar, Layout, DollarSign } from "lucide-react";
 import { useI18n } from "@/lib/i18n/context";
+import { DateField } from "@/components/ui/date-field";
 import { motion } from "framer-motion";
 import { getAuthToken } from "@/lib/auth/AuthContext";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ export default function NewExpensePage() {
     const router = useRouter();
     const [isPending, setIsPending] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
 
     const categories = [
         "RENT",
@@ -166,13 +168,8 @@ export default function NewExpensePage() {
                                     <Calendar className="h-3 w-3" />
                                     {t("Expenses.date")}
                                 </Label>
-                                <Input
-                                    name="date"
-                                    type="date"
-                                    defaultValue={new Date().toISOString().split("T")[0]}
-                                    required
-                                    className="h-16 rounded-2xl bg-muted/30 border-primary/5 focus:ring-primary/20 transition-all font-bold text-lg"
-                                />
+                                <DateField value={date} onChange={setDate} />
+                                <input type="hidden" name="date" value={date} />
                             </div>
                         </div>
 
