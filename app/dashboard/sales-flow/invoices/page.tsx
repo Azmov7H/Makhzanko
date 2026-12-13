@@ -23,6 +23,7 @@ type Sale = {
     number: number;
     customerId: string | null;
     total: string;
+    returnedTotal: string;
     paid: boolean;
     createdAt: string;
     voidedAt: string | null;
@@ -190,6 +191,11 @@ export default function InvoicesPage() {
                                             }
                                         >
                                             {money(sale.total)}
+                                            {Number(sale.returnedTotal ?? 0) > 0 ? (
+                                                <span className="block text-xs font-normal text-destructive">
+                                                    {locale === "ar" ? "مرتجع" : "Returned"}: {money(Number(sale.returnedTotal))}
+                                                </span>
+                                            ) : null}
                                         </TableCell>
                                         <TableCell className="px-8 text-end">
                                             <Button asChild variant="ghost" size="sm" className="font-black text-xs gap-1">

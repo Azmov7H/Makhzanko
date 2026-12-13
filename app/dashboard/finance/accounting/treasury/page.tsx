@@ -20,6 +20,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TreasuryActions } from "./TreasuryActions";
+import { formatDate } from "@/lib/dates";
 
 type Movement = {
     id: string;
@@ -234,9 +235,7 @@ export default function TreasuryPage() {
                                     return (
                                         <TableRow key={m.id} className="border-primary/5 hover:bg-primary/[0.04] h-24">
                                             <TableCell className="px-10 font-bold text-sm">
-                                                {new Date(m.movedAt).toLocaleDateString(
-                                                    locale === "ar" ? "ar-EG" : "en-US"
-                                                )}
+                                                {formatDate(m.movedAt, locale)}
                                             </TableCell>
                                             <TableCell className="max-w-[320px]">
                                                 <span className="font-black text-lg">

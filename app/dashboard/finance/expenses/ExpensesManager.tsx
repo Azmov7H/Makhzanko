@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Plus, Receipt, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import { formatDate } from "@/lib/dates";
 
 type Expense = {
     id: string;
@@ -240,11 +242,9 @@ export function ExpensesManager() {
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="date">{text.date}</Label>
-                                    <Input
-                                        id="date"
-                                        type="date"
+                                    <DateField
                                         value={form.date}
-                                        onChange={(event) => setForm({ ...form, date: event.target.value })}
+                                        onChange={(value) => setForm({ ...form, date: value })}
                                     />
                                 </div>
                             </div>
@@ -285,7 +285,7 @@ export function ExpensesManager() {
                                     <div className="min-w-0">
                                         <p className="font-medium truncate">{row.description}</p>
                                         <p className="text-xs text-muted-foreground">
-                                            {row.spentAt.slice(0, 10)} · {text.categories[row.category] ?? row.category}
+                                            {formatDate(row.spentAt, locale)} · {text.categories[row.category] ?? row.category}
                                             {row.note ? ` · ${row.note}` : ""}
                                         </p>
                                     </div>

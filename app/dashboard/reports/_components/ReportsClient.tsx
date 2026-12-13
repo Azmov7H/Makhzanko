@@ -9,6 +9,7 @@ import { formatCurrency, cn } from "@/lib/utils";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { Badge } from "@/components/ui/badge";
 import { downloadCSV } from "@/lib/utils/export";
+import { formatDate } from "@/lib/dates";
 
 interface ReportsClientProps {
     sales: any[];
@@ -18,7 +19,7 @@ interface ReportsClientProps {
 }
 
 export function ReportsClient({ sales, valuation, bestSellers, chartData }: ReportsClientProps) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
 
     const container = {
         hidden: { opacity: 0 },
@@ -199,7 +200,7 @@ export function ReportsClient({ sales, valuation, bestSellers, chartData }: Repo
                                         <div>
                                             <div className="font-bold text-lg leading-none mb-1">#{sale.number}</div>
                                             <div className="text-xs font-black uppercase tracking-widest text-muted-foreground/40 text-nowrap">
-                                                {new Date(sale.date).toLocaleDateString()}
+                                                {formatDate(sale.date, locale)}
                                             </div>
                                         </div>
                                         <div className="text-right">

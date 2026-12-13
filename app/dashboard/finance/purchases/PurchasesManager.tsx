@@ -5,6 +5,7 @@
 // stock movement in the same transaction as the purchase.
 
 import { useCallback, useEffect, useState } from "react";
+import { DateField } from "@/components/ui/date-field";
 import { Plus, RefreshCw, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import { formatDate } from "@/lib/dates";
 
 type Purchase = {
     id: string;
@@ -283,11 +285,9 @@ export function PurchasesManager() {
                                 </div>
                                 <div className="space-y-1">
                                     <Label htmlFor="date">{text.date}</Label>
-                                    <Input
-                                        id="date"
-                                        type="date"
+                                    <DateField
                                         value={form.date}
-                                        onChange={(event) => setForm({ ...form, date: event.target.value })}
+                                        onChange={(value) => setForm({ ...form, date: value })}
                                     />
                                 </div>
                             </div>
@@ -405,7 +405,7 @@ export function PurchasesManager() {
                                                 #{row.number} · {row.supplierName}
                                             </p>
                                             <p className="text-xs text-muted-foreground">
-                                                {row.purchasedAt.slice(0, 10)}
+                                                {formatDate(row.purchasedAt, locale)}
                                                 {row.note ? ` · ${row.note}` : ""}
                                             </p>
                                         </div>

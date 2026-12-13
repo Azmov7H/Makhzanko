@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useI18n } from "@/lib/i18n/context";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/dates";
 
 interface CustomerDetailsProps {
     customer: any;
@@ -21,7 +22,7 @@ interface CustomerDetailsProps {
 }
 
 export function CustomerDetails({ customer, stats }: CustomerDetailsProps) {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
 
     const container = {
         hidden: { opacity: 0 },
@@ -171,7 +172,7 @@ export function CustomerDetails({ customer, stats }: CustomerDetailsProps) {
                                             <div>
                                                 <div className="text-sm font-black uppercase tracking-widest text-muted-foreground/60 mb-1 flex items-center gap-2">
                                                     <Calendar className="h-3 w-3" />
-                                                    {new Date(sale.date).toLocaleDateString()}
+                                                    {formatDate(sale.date, locale)}
                                                 </div>
                                                 <div className="font-black text-2xl text-primary tracking-tighter">
                                                     {formatCurrency(Number(sale.total))}

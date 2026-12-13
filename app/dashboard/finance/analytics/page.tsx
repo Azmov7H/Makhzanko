@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
 import { formatCurrency } from "@/lib/utils";
 import { formatDate } from "@/lib/dates";
+import { DateField } from "@/components/ui/date-field";
 
 type TopProduct = { name: string; sku: string; quantity: string; revenue: string };
 type DayPoint = { date: string; revenue: string; expenses: string };
@@ -38,7 +39,8 @@ const TEXT = {
         apply: "عرض",
         loading: "جارٍ التحميل...",
         revenue: "المبيعات",
-        profit: "الربح",
+        profit: "المبيعات ناقص المصروفات",
+        profitNote: "تكلفة البضاعة غير محسوبة.",
         expenses: "المصروفات",
         purchases: "المشتريات",
         cash: "النقدية في الدرج",
@@ -63,7 +65,8 @@ const TEXT = {
         apply: "Show",
         loading: "Loading...",
         revenue: "Revenue",
-        profit: "Profit",
+        profit: "Sales minus expenses",
+        profitNote: "Cost of goods is not counted.",
         expenses: "Expenses",
         purchases: "Purchases",
         cash: "Cash in hand",
@@ -127,10 +130,10 @@ export default function AnalyticsPage() {
         );
     }, [summary]);
 
-    const cards = summary
+    const cards: { label: string; value: string; note?: string }[] = summary
         ? [
               { label: text.revenue, value: money(summary.revenue) },
-              { label: text.profit, value: money(summary.profit) },
+              { label: text.profit, value: money(summary.profit), note: text.profitNote },
               { label: text.expenses, value: money(summary.expenses) },
               { label: text.purchases, value: money(summary.purchases) },
               { label: text.cash, value: money(summary.cash) },
@@ -152,11 +155,11 @@ export default function AnalyticsPage() {
                 <CardContent className="flex flex-wrap items-end gap-4 pt-6">
                     <div className="space-y-2">
                         <Label>{text.from}</Label>
-                        <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+                        <DateField value={from} onChange={setFrom} />
                     </div>
                     <div className="space-y-2">
                         <Label>{text.to}</Label>
-                        <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+                        <DateField value={to} onChange={setTo} />
                     </div>
                     <Button onClick={load} disabled={loading}>
                         {text.apply}
@@ -187,6 +190,9 @@ export default function AnalyticsPage() {
                                 <CardContent className="pt-6">
                                     <p className="text-sm text-muted-foreground">{card.label}</p>
                                     <p className="mt-1 text-2xl font-semibold">{card.value}</p>
+                                    {card.note ? (
+                                        <p className="text-muted-foreground mt-1 text-xs">{card.note}</p>
+                                    ) : null}
                                 </CardContent>
                             </Card>
                         ))}
