@@ -23,6 +23,7 @@ type Sale = {
     createdAt: string;
     voidedAt: string | null;
     voidedReason: string | null;
+    returnedTotal: string;
 };
 type SaleItem = {
     id: string;
@@ -38,6 +39,7 @@ const TEXT = {
     en: {
         title: "Sales",
         subtitle: "Sell out of a warehouse. Each sale takes stock down and is kept in the ledger.",
+        returned: "Returned",
         newSale: "New sale",
         warehouse: "Warehouse",
         customer: "Customer",
@@ -70,6 +72,7 @@ const TEXT = {
     },
     ar: {
         title: "المبيعات",
+        returned: "مرتجع",
         subtitle: "بيع من المخزن. كل عملية تخصم من المخزون وتُحفظ في السجل.",
         newSale: "عملية بيع جديدة",
         warehouse: "المخزن",
@@ -476,6 +479,11 @@ export function SalesManager() {
                                             >
                                                 {sale.total}
                                             </span>
+                                            {Number(sale.returnedTotal ?? 0) > 0 ? (
+                                                <span className="text-xs text-destructive">
+                                                    {text.returned}: {money(Number(sale.returnedTotal))}
+                                                </span>
+                                            ) : null}
                                             <Button variant="ghost" size="sm" onClick={() => void toggleSale(sale)}>
                                                 {openSale?.id === sale.id ? text.hide : text.view}
                                             </Button>
