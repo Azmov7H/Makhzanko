@@ -19,9 +19,10 @@ import { formatCurrency, cn } from "@/lib/utils";
 import { WhatsAppShare } from "./_components/WhatsAppShare";
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/lib/i18n/context";
+import { formatDate } from "@/lib/dates";
 
 export function InvoicesClient() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [invoices, setInvoices] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -178,7 +179,7 @@ export function InvoicesClient() {
                                                 <TableCell className="font-bold text-muted-foreground/80">
                                                     <div className="flex items-center gap-3">
                                                         <Calendar className="h-4 w-4 opacity-40 text-primary" />
-                                                        {new Date(inv.sale.date).toLocaleDateString("ar-EG", { dateStyle: 'medium' })}
+                                                        {formatDate(inv.sale.date, locale)}
                                                     </div>
                                                 </TableCell>
                                                 <TableCell>

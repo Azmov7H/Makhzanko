@@ -9,6 +9,7 @@ import { formatCurrency, cn } from "@/lib/utils";
 import { Calculator, FileText, PieChart, TrendingUp, TrendingDown, Clock } from "lucide-react";
 import { getAuthToken } from "@/lib/auth/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/dates";
 
 interface TrialBalanceAccount {
     id: string;
@@ -21,7 +22,7 @@ interface TrialBalanceAccount {
 }
 
 export default function AccountingReportsPage() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [trialBalance, setTrialBalance] = useState<TrialBalanceAccount[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -89,7 +90,7 @@ export default function AccountingReportsPage() {
                                     <CardTitle className="text-2xl font-black italic">{t("Accounting.trial_balance")}</CardTitle>
                                     <CardDescription className="text-base font-medium mt-1 flex items-center gap-2">
                                         <Clock className="h-4 w-4 opacity-50" />
-                                        {t("Accounting.as_of")} {new Date().toLocaleDateString()}
+                                        {t("Accounting.as_of")} {formatDate(new Date(), locale)}
                                     </CardDescription>
                                 </div>
                             </div>

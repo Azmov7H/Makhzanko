@@ -27,6 +27,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { formatCurrency, cn } from "@/lib/utils";
 import { api } from "@/lib/api/v1";
 import { toast } from "sonner";
+import { formatDate } from "@/lib/dates";
 
 export type DebtRow = {
     id: string;
@@ -346,7 +347,7 @@ export function DebtDashboardClient({
                                                 <TableCell>
                                                     <div className="flex flex-col gap-1">
                                                         <span className="font-bold text-sm">
-                                                            {new Date(row.dueDate).toLocaleDateString()}
+                                                            {formatDate(row.dueDate, locale)}
                                                         </span>
                                                         {isOverdue && (
                                                             <span className="text-[10px] font-black text-amber-500">

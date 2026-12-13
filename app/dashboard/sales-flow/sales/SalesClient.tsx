@@ -17,6 +17,7 @@ import { Search, Filter, Eye, Truck, CheckCircle2, Clock, XCircle, MoreVertical 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { formatDate } from "@/lib/dates";
 
 const STATUS_CONFIG: Record<string, { label: string, color: string, bg: string, icon: any }> = {
     "DRAFT": { label: "Draft", color: "text-muted-foreground", bg: "bg-muted/10", icon: Clock },
@@ -27,7 +28,7 @@ const STATUS_CONFIG: Record<string, { label: string, color: string, bg: string, 
 };
 
 export function SalesClient() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [page, setPage] = useState(1);
     const { sales, loading, totalPages } = useSales(page);
 
@@ -152,7 +153,7 @@ export function SalesClient() {
                                     <div className="flex items-center justify-between">
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm text-foreground">{sale.customerId || t("Sales.walk_in")}</span>
-                                            <span className="text-xs text-muted-foreground">{new Date(sale.date).toLocaleDateString("ar-EG")}</span>
+                                            <span className="text-xs text-muted-foreground">{formatDate(sale.date, locale)}</span>
                                         </div>
                                         <span className="font-black text-xl text-primary">{formatCurrency(Number(sale.total))}</span>
                                     </div>
@@ -183,7 +184,7 @@ export function SalesClient() {
                                         <TableCell>
                                             <div className="flex items-center gap-2 text-muted-foreground font-bold text-sm">
                                                 <Calendar className="h-4 w-4 opacity-50" />
-                                                {new Date(sale.date).toLocaleDateString("ar-EG", { dateStyle: 'medium' })}
+                                                {formatDate(sale.date, locale)}
                                             </div>
                                         </TableCell>
                                         <TableCell>
@@ -219,7 +220,7 @@ export function SalesClient() {
                                             </div>
                                         </TableCell>
                                         <TableCell className="text-end px-10">
-                                            <OrderDetailsDrawer sale={sale} t={t} />
+                                            <OrderDetailsDrawer sale={sale} t={t} locale={locale} />
                                         </TableCell>
                                     </TableRow>
                                 );
@@ -231,7 +232,7 @@ export function SalesClient() {
         </motion.div>
     );
 }
-function OrderDetailsDrawer({ sale, t }: { sale: any, t: any }) {
+function OrderDetailsDrawer({ sale, t, locale }: { sale: any, t: any, locale: string }) {
     const status = STATUS_CONFIG[sale.status as string] || STATUS_CONFIG.PENDING;
     
     return (
@@ -279,7 +280,7 @@ function OrderDetailsDrawer({ sale, t }: { sale: any, t: any }) {
                             <div className="grid grid-cols-2 gap-6 bg-muted/20 p-6 rounded-3xl border border-primary/5">
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{t("Sales.date")}</p>
-                                    <p className="text-sm font-bold tracking-tight">{new Date(sale.date).toLocaleDateString("ar-EG", { dateStyle: 'long' })}</p>
+                                    <p className="text-sm font-bold tracking-tight">{formatDate(sale.date, locale)}</p>
                                 </div>
                                 <div className="space-y-1">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{t("Sales.method") || "Payment"}</p>

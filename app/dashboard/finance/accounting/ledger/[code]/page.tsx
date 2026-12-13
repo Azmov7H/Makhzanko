@@ -17,6 +17,7 @@ import { ArrowRight, Calculator, Landmark, TrendingDown, TrendingUp, Wallet } fr
 import { useI18n } from "@/lib/i18n/context";
 import { api } from "@/lib/api/v1";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatDate } from "@/lib/dates";
 
 type Kind = "asset" | "liability" | "equity" | "revenue" | "expense";
 
@@ -228,7 +229,7 @@ export default function AccountLedgerPage(props: { params: Promise<{ code: strin
                                                 #{line.number}
                                             </TableCell>
                                             <TableCell className="font-bold text-sm tabular-nums">
-                                                {new Date(line.date).toLocaleDateString(locale === "ar" ? "ar-EG" : "en-GB")}
+                                                {formatDate(line.date, locale)}
                                             </TableCell>
                                             <TableCell className="font-bold">{line.description}</TableCell>
                                             <TableCell>

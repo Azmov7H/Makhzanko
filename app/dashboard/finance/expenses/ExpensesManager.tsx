@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n/context";
 import { api, ApiError } from "@/lib/api/v1";
+import { formatDate } from "@/lib/dates";
 
 type Expense = {
     id: string;
@@ -284,7 +285,7 @@ export function ExpensesManager() {
                                     <div className="min-w-0">
                                         <p className="font-medium truncate">{row.description}</p>
                                         <p className="text-xs text-muted-foreground">
-                                            {row.spentAt.slice(0, 10)} · {text.categories[row.category] ?? row.category}
+                                            {formatDate(row.spentAt, locale)} · {text.categories[row.category] ?? row.category}
                                             {row.note ? ` · ${row.note}` : ""}
                                         </p>
                                     </div>
