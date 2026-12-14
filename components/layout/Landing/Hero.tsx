@@ -4,7 +4,7 @@ import { useI18n } from "@/lib/i18n/context";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { LocaleLink as Link } from "@/components/ui/LocaleLink";
-import { ArrowRight, LayoutDashboard } from "lucide-react";
+import { ArrowRight, LayoutDashboard, Package, Receipt, TrendingUp } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 
 export default function Hero() {
@@ -97,15 +97,62 @@ export default function Hero() {
                                 <div className="size-2.5 rounded-full bg-border" />
                                 <div className="size-2.5 rounded-full bg-border" />
                             </div>
-                            <div className="w-full h-full pt-10 px-6 bg-accent/5">
-                                <div className="w-full h-full rounded-t-lg bg-background border-x border-t border-border/30 overflow-hidden shadow-inner flex flex-col p-4 gap-4">
-                                     <div className="h-8 w-1/3 bg-muted/40 rounded animate-pulse" />
-                                     <div className="grid grid-cols-3 gap-4">
-                                         <div className="h-24 bg-muted/20 rounded-lg" />
-                                         <div className="h-24 bg-muted/20 rounded-lg" />
-                                         <div className="h-24 bg-muted/20 rounded-lg" />
-                                     </div>
-                                     <div className="h-48 bg-muted/10 rounded-lg" />
+                            {/* A drawn preview of the product dashboard. It is not a
+                                screenshot: the real dashboard needs a login, and an
+                                empty skeleton read as a blank white card on the page. */}
+                            <div dir="rtl" className="w-full h-full pt-10 px-4 pb-4 bg-accent/5">
+                                <div className="flex h-full w-full gap-3 rounded-t-lg bg-background border-x border-t border-border/30 p-3 shadow-inner">
+                                    <div className="hidden w-1/4 flex-col gap-2 rounded-lg bg-muted/30 p-2 sm:flex">
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="size-4 rounded bg-primary/70" />
+                                            <div className="h-1.5 w-8 rounded bg-foreground/25" />
+                                        </div>
+                                        <div className="mt-1 h-1.5 w-full rounded bg-primary/40" />
+                                        {[0, 1, 2, 3, 4].map((i) => (
+                                            <div key={i} className="flex items-center gap-1.5">
+                                                <div className="size-2 rounded-sm bg-foreground/20" />
+                                                <div className="h-1.5 flex-1 rounded bg-foreground/10" />
+                                            </div>
+                                        ))}
+                                    </div>
+                                    <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                                        <div className="flex items-center justify-between">
+                                            <div className="h-2 w-20 rounded bg-foreground/30" />
+                                            <div className="flex items-center gap-1.5">
+                                                <div className="h-3 w-10 rounded bg-muted/60" />
+                                                <div className="size-4 rounded-full bg-secondary/50" />
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {[
+                                                { icon: Package, value: '1,248', tone: 'bg-emerald-500/10 text-emerald-600' },
+                                                { icon: Receipt, value: '٣٦٤', tone: 'bg-sky-500/10 text-sky-600' },
+                                                { icon: TrendingUp, value: '٩٢٪', tone: 'bg-amber-500/10 text-amber-600' },
+                                            ].map(({ icon: Icon, value, tone }) => (
+                                                <div key={value} className="rounded-lg border border-border/40 bg-card p-2">
+                                                    <div className={`mb-1.5 inline-flex size-5 items-center justify-center rounded ${tone}`}>
+                                                        <Icon className="size-3" />
+                                                    </div>
+                                                    <div className="text-xs font-black tabular-nums text-foreground">{value}</div>
+                                                    <div className="mt-1 h-1 w-8 rounded bg-foreground/10" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="flex flex-1 items-end gap-1.5 rounded-lg border border-border/40 bg-card p-2">
+                                            {[38, 62, 45, 78, 56, 88, 70, 52, 94, 66].map((h, i) => (
+                                                <div key={i} className="flex-1 rounded-t bg-primary/60" style={{ height: `${h}%` }} />
+                                            ))}
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            {[0, 1].map((i) => (
+                                                <div key={i} className="flex items-center gap-2 rounded-md border border-border/40 bg-card px-2 py-1.5">
+                                                    <div className="size-3 rounded-full bg-secondary/40" />
+                                                    <div className="h-1.5 flex-1 rounded bg-foreground/10" />
+                                                    <div className="h-2 w-6 rounded-full bg-emerald-500/20" />
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
